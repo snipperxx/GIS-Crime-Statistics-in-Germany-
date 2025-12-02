@@ -68,7 +68,7 @@ const METRICS: MetricConfigByLevel = {
     { key: "cases", label: "Total cases", property: "cases_total" },
     { key: "clearance", label: "Clearance rate (%)", property: "clearance_rate", suffix: "%" },
     { key: "gunThreat",  label: "Gun-related threat", property: "gun_threatened" },
-     { key: "hz_per_100k",  label: "Crime rate(per 100k)", property: "hz_per_100k" },
+    //  { key: "hz_per_100k",  label: "Crime rate(per 100k)", property: "hz_per_100k" },
   ],
   kreis: [
     { key: "cases", label: "Total cases", property: "cases_total" },
@@ -237,7 +237,7 @@ const Map = () => {
               metrics={currentMetric}
               onLevelChange={setLevel}
               onMetricChange={setMetricKey}
-              loading={loading}       // 你可以用 isStateLoading || isKreisLoading
+              loading={loading}  
               hasError={!!(stateError || kreisError)}
             />
         </MapContainer>
