@@ -188,3 +188,4 @@ $RECYCLE.BIN/
 # End of https://www.toptal.com/developers/gitignore/api/macos,linux,windows,jetbrains+all,visualstudiocode
 # data/venv
 data
+data/**
