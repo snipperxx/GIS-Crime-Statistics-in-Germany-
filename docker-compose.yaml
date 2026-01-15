@@ -8,7 +8,9 @@ services:
       dockerfile: Dockerfile
     env_file: ./database/.env
     healthcheck:
-      test: "pg_isready --dbname=geographic-information-systems --host=localhost --username=user && psql --dbname=geographic-information-systems --username=user --list"
+      # 🚨 修正点：把 username=user 改成了 username=student
+      test: "pg_isready --dbname=geographic-information-systems --host=localhost --username=student && psql --dbname=geographic-information-systems --username=student --list"
+      interval: 5s     # 建议加上检查间隔
       timeout: 5s
       retries: 20
     ports:

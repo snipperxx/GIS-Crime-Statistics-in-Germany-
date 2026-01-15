@@ -1,133 +1,95 @@
-from typing import Annotated
-
-from fastapi import APIRouter, FastAPI, Query
-from geoalchemy2 import Geography
-from sqlalchemy import create_engine, func, select
-from sqlalchemy.ext.automap import automap_base
+from fastapi import FastAPI, HTTPException
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
-from CarSharingResponse import CarSharingResponse
+# 移除 settings 引用，防止环境变量干扰
+# from settings import settings
 from settings import settings
-
 DATABASE_URL = settings.database_url
 
 app = FastAPI()
-router = APIRouter(prefix="/api")
+
 engine = create_engine(DATABASE_URL)
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-
-Base = automap_base()
-Base.prepare(engine, reflect=True)
-
-CarSharing = Base.classes.car_sharing
+SessionLocal = sessionmaker(bind=engine)
 
 
 @app.get("/health")
-async def health():
+def health():
     return {"status": "ok"}
 
 
-@router.get("/car-sharing")
-async def car_sharing():
-    with SessionLocal() as session:
-        sharing_query = select(
-            CarSharing.name,
-            CarSharing.street,
-            CarSharing.streetnr,
-            CarSharing.districtna,
-            func.ST_Y(CarSharing.wkb_geometry).label("latitude"),
-            func.ST_X(CarSharing.wkb_geometry).label("longitude"),
-            CarSharing.capacity,
-            CarSharing.provider,
-        ).order_by(CarSharing.name)
+# === 接口 A: 获取多边形 (GeoJSON) ===
+@app.get("/api/geo/{level}")
+def get_geometry(level: str):
+    """
+    直接让 PostGIS 返回 GeoJSON。
+    修正点：这里的列名必须匹配数据库 state_polygons/kreis_polygons 表里的实际列名。
+    根据之前的 Python 脚本，列名应该是 'id' 和 'name'。
+    """
+    table_name = "state_polygons" if level == "state" else "kreis_polygons"
 
-        sharing = session.execute(sharing_query).all()
+    # ❌ 错误写法 (旧的):
+    # id_column = "state" if level == "state" else "kreis_code"
+    # name_column = "state" if level == "state" else "kreis_name"
 
-    return convert_car_sharing_entities(sharing)
+    # ✅ 正确写法 (新的):
+    # 既然 ogr2ogr 是根据 split 脚本导入的，列名统一是 id 和 name
+    id_column = "id"
+    name_column = "name"
 
-
-@router.get("/car-sharing/capacity")
-async def car_sharing_capacity(districts: Annotated[list[str] | None, Query()] = None):
-    print(districts)
-
-    with SessionLocal() as session:
-        sharing_capacities_query = select(
-            CarSharing.name,
-            CarSharing.street,
-            CarSharing.streetnr,
-            CarSharing.districtna,
-            CarSharing.capacity,
-            CarSharing.provider,
-        ).order_by(CarSharing.capacity.desc())
-
-        if districts is not None:
-            sharing_capacities_query = sharing_capacities_query.filter(
-                CarSharing.districtna.in_(districts)
-            )
-
-        sharing_capacities = session.execute(sharing_capacities_query).all()
-
-    return convert_car_sharing_entities(sharing_capacities)
-
-
-@router.get("/car-sharing/points")
-async def car_sharing_points(latitude: float = None, longitude: float = None):
-    with SessionLocal() as session:
-        if latitude is None or longitude is None:
-            sharing_points_query = select(
-                CarSharing.name,
-                CarSharing.street,
-                CarSharing.streetnr,
-                func.ST_Y(CarSharing.wkb_geometry).label("latitude"),
-                func.ST_X(CarSharing.wkb_geometry).label("longitude"),
-                CarSharing.capacity,
-                CarSharing.provider,
-                CarSharing.picture,
-            ).order_by(CarSharing.name)
-        else:
-            sharing_points_query = select(
-                CarSharing.name,
-                CarSharing.street,
-                CarSharing.streetnr,
-                func.ST_Y(CarSharing.wkb_geometry).label("latitude"),
-                func.ST_X(CarSharing.wkb_geometry).label("longitude"),
-                CarSharing.capacity,
-                CarSharing.provider,
-                func.ST_Distance(
-                    CarSharing.wkb_geometry,
-                    func.ST_SetSRID(func.ST_MakePoint(longitude, latitude), 4326).cast(
-                        Geography
-                    ),
-                ).label("distance"),
-                CarSharing.picture,
-            ).order_by("distance")
-
-        sharing_points = session.execute(sharing_points_query).all()
-
-    return convert_car_sharing_entities(sharing_points)
-
-
-@router.get("/car-sharing/providers")
-async def car_sharing_providers():
-    with SessionLocal() as session:
-        sharing_providers_query = (
-            select(CarSharing.provider).distinct().order_by(CarSharing.provider)
-        )
-        sharing_providers = session.execute(sharing_providers_query).scalars().all()
-
-        return sharing_providers
-
-
-def convert_car_sharing_entities(entities):
-    converted_entities = []
-    for entity in entities:
-        converted_entities.append(
-            CarSharingResponse.model_validate(entity).model_dump(
-                exclude={"street", "street_number"}, exclude_none=True
+    # SQL 查询
+    sql = text(f"""
+        SELECT json_build_object(
+            'type', 'FeatureCollection',
+            'features', json_agg(
+                json_build_object(
+                    'type', 'Feature',
+                    'geometry', ST_AsGeoJSON(wkb_geometry)::json,
+                    'properties', json_build_object(
+                        'id', {id_column}, 
+                        'name', {name_column}
+                    )
+                )
             )
         )
+        FROM {table_name};
+    """)
 
-    return converted_entities
+    with SessionLocal() as session:
+        try:
+            result = session.execute(sql).scalar()
+            if result is None:
+                return {"type": "FeatureCollection", "features": []}
+            return result
+        except Exception as e:
+            print(f"Database Error: {e}")
+            raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
 
 
-app.include_router(router)
+# === 接口 B: 获取统计数据 (CSV 表) ===
+@app.get("/api/stats/{level}")
+def get_crime_stats(level: str):
+    # 这里不需要改，因为统计表(crime_stats_...)的列名是对的
+    if level == "state":
+        table_name = "crime_stats_state"
+        id_column = "state"
+    elif level == "kreis":
+        table_name = "crime_stats_kreis"
+        id_column = "kreis_code"
+    else:
+        raise HTTPException(status_code=400, detail="Invalid level")
+
+    sql = text(f"SELECT * FROM {table_name}")
+
+    with SessionLocal() as session:
+        try:
+            results = session.execute(sql).mappings().all()
+            response_data = {}
+            for row in results:
+                row_dict = dict(row)
+                key = row_dict[id_column]
+                response_data[key] = row_dict
+            return response_data
+        except Exception as e:
+            print(f"Stats Error: {e}")
+            return {}
