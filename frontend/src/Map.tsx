@@ -1,205 +1,286 @@
 import { useState, useEffect, useMemo } from "react";
-import { MapContainer, TileLayer, GeoJSON } from "react-leaflet";
+import { MapContainer, TileLayer, GeoJSON, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import axios from "axios";
-import ControlPanel from "./ControlPanel";
-import { AggregationLevel, CrimeStatsDict, CrimeStats } from "./types";
+import * as d3Scale from "d3-scale";
+import { interpolateReds } from "d3-scale-chromatic";
 import L from "leaflet";
 
+import ControlPanel from "./ControlPanel";
+import { AggregationLevel, ViewMode, CrimeStatsDict, CrimeOption } from "./types";
+
+// 辅助组件：自动调整视野
+function MapUpdater({ geoData }: { geoData: any }) {
+  const map = useMap();
+  useEffect(() => {
+    if (geoData) {
+      const bounds = L.geoJSON(geoData).getBounds();
+      if (bounds.isValid()) {
+        map.fitBounds(bounds);
+      }
+    }
+  }, [geoData, map]);
+  return null;
+}
+
 export default function Map() {
+  // === 状态管理 ===
   const [level, setLevel] = useState<AggregationLevel>("state");
+  const [mode, setMode] = useState<ViewMode>("single");
+  const [year1, setYear1] = useState<number>(2023);
+  const [year2, setYear2] = useState<number>(2015);
+  const [selectedCrime, setSelectedCrime] = useState<string>("------");
+
   const [geoData, setGeoData] = useState<any>(null);
-  const [statsData, setStatsData] = useState<CrimeStatsDict | null>(null);
+  const [statsData, setStatsData] = useState<CrimeStatsDict>({});
+  const [crimeOptions, setCrimeOptions] = useState<CrimeOption[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
-  // === 1. 加载数据 ===
+  // === 1. 初始化：获取犯罪类型 ===
   useEffect(() => {
-    const fetchData = async () => {
-      setIsLoading(true);
-      setGeoData(null);
-      setStatsData(null); // 切换时清空，避免数据错乱
+    axios.get("/api/crimes")
+      .then(res => {
+        const options = res.data.map((item: any) => ({
+          code: item.crime_code,
+          label: item.crime_label_de
+        }));
+        setCrimeOptions(options);
+      })
+      .catch(err => console.error("Failed to fetch crime types:", err));
+  }, []);
 
+  // === 2. 加载 GeoJSON (地图轮廓) ===
+  useEffect(() => {
+    const fetchGeo = async () => {
       try {
-        console.log(`📡 Fetching data for level: ${level}...`);
-        const [geoResponse, statsResponse] = await Promise.all([
-          axios.get(`/api/geo/${level}`),
-          axios.get(`/api/stats/${level}`)
-        ]);
-        setGeoData(geoResponse.data);
-        setStatsData(statsResponse.data);
-      } catch (error) {
-        console.error("❌ Error fetching data:", error);
+        const res = await axios.get(`/api/geo/${level}`);
+        setGeoData(res.data);
+      } catch (err) {
+        console.error("Geo fetch error:", err);
+      }
+    };
+    fetchGeo();
+  }, [level]);
+
+  // === 3. 加载统计数据 ===
+  useEffect(() => {
+    const fetchStats = async () => {
+      setIsLoading(true);
+      try {
+        const params = new URLSearchParams({
+          level,
+          mode,
+          year1: year1.toString(),
+          year2: year2.toString(),
+          crime: selectedCrime
+        });
+
+        const res = await axios.get(`/api/map-data?${params.toString()}`);
+
+        const dict: CrimeStatsDict = {};
+        res.data.forEach((item: any) => {
+          // 统一转字符串
+          const rawId = String(item.id);
+          // State补到2位，Kreis补到5位，确保匹配
+          const normalizedId = level === 'kreis'
+            ? rawId.padStart(5, '0')
+            : rawId.padStart(2, '0');
+
+          dict[normalizedId] = item;
+        });
+
+        setStatsData(dict);
+      } catch (err) {
+        console.error("Stats fetch error:", err);
       } finally {
         setIsLoading(false);
       }
     };
-    fetchData();
-  }, [level]);
 
-  // === 辅助函数：统一获取核心指标 (每1万人案件数) ===
-  // 数据库给的是 per 100k，我们除以 10 得到 per 10k
-  const getDensity = (data: CrimeStats | undefined): number => {
-    if (!data || data.hz_per_100k === undefined || data.hz_per_100k === null) return 0;
-    return data.hz_per_100k / 10;
+    if (selectedCrime) {
+      fetchStats();
+    }
+  }, [level, mode, year1, year2, selectedCrime]);
+
+  // === 4. 计算动态色阶 ===
+  const colorScale = useMemo(() => {
+    const values = Object.values(statsData).map(d => d.value);
+
+    if (values.length === 0) return () => "#cbd5e1"; // 默认灰色
+
+    if (mode === "single") {
+      const maxVal = Math.max(...values) || 10000;
+      return d3Scale.scaleSequential(interpolateReds).domain([0, maxVal]);
+    } else {
+      const maxChange = Math.max(...values.map(Math.abs)) || 100;
+      return d3Scale.scaleLinear<string>()
+        .domain([-maxChange, 0, maxChange])
+        .range(["#10b981", "#ffffff", "#ef4444"]);
+    }
+  }, [statsData, mode]);
+
+  // === 5. 核心：ID 标准化辅助函数 ===
+  const getNormalizedId = (feature: any) => {
+    // 兼容后端返回的 id 以及常见的 RS, ARS, AGS
+    const rawId = feature.properties.id || feature.properties.RS || feature.properties.ARS || feature.properties.AGS;
+
+    if (!rawId) return "UNKNOWN";
+
+    const strId = String(rawId);
+
+    if (level === "state") {
+      return strId.padStart(2, "0"); // "1" -> "01"
+    } else {
+      return strId.padStart(5, "0"); // "1001" -> "01001"
+    }
   };
 
-  // === 辅助函数：智能获取地区名称 ===
-  // 解决 "undefined" 问题：依次查找 kreis_name -> state -> name
-  const getRegionName = (data: CrimeStats | undefined, feature?: any): string => {
-    if (!data) return feature?.properties?.name || "Unknown";
-    return data.kreis_name || data.state || data.name || feature?.properties?.name || "Unknown";
-  };
+  // === 6. 地图样式回调 (修复点：这里也要用 getNormalizedId) ===
+  const style = (feature: any) => {
+    // 🔥 修复：之前这里没有使用 getNormalizedId，导致 State ID 匹配不上
+    const id = getNormalizedId(feature);
+    const stat = statsData[id];
 
-  // === 2. 计算最大值 (基于密度 Density) ===
-  const maxDensity = useMemo(() => {
-    if (!statsData) return 0;
-    // 提取所有区域的 Density，找出最大值
-    const values = Object.values(statsData).map((d) => getDensity(d));
-    return Math.max(...values);
-  }, [statsData]);
+    const fillColor = stat ? colorScale(stat.value) : "#cbd5e1";
 
-  // === 3. 颜色生成 (基于密度 Density) ===
-  const getNormalizedColor = (density: number) => {
-    if (density === 0 || maxDensity === 0) return "#cccccc"; // 无数据或0用灰色
-
-    let ratio = density / maxDensity;
-    if (ratio > 1) ratio = 1;
-
-    // 颜色算法: 120(绿) -> 0(红)
-    // 密度越高 -> ratio越大 -> hue越接近0 (红)
-    const hue = (1 - ratio) * 120;
-    return `hsl(${hue}, 100%, 45%)`;
-  };
-
-  // === 4. 样式函数 ===
-  const styleFunction = (feature: any) => {
-    const defaultStyle = {
-      fillColor: "#ccc",
+    return {
+      fillColor,
       weight: 1,
       opacity: 1,
       color: "white",
       dashArray: "3",
-      fillOpacity: 0.7,
-    };
-
-    if (!statsData || !feature.properties) return defaultStyle;
-
-    const regionId = String(feature.properties.id);
-    const dataEntry = statsData[regionId];
-
-    if (!dataEntry) return defaultStyle;
-
-    // 使用密度来决定颜色
-    const density = getDensity(dataEntry);
-    return {
-      ...defaultStyle,
-      fillColor: getNormalizedColor(density),
+      fillOpacity: 0.8,
     };
   };
 
-  // === 5. 弹窗信息 (Popup) ===
+  // === 7. Tooltip 内容回调 ===
   const onEachFeature = (feature: any, layer: L.Layer) => {
-    if (!statsData) return;
+    const id = getNormalizedId(feature);
+    const name = feature.properties.GEN || feature.properties.name || "Unknown";
+    const stat = statsData[id];
 
-    const regionId = String(feature.properties.id);
-    const data = statsData[regionId];
-    const regionName = getRegionName(data, feature);
+    let content = `<div class="font-sans text-sm p-1 min-w-[150px]">
+      <div class="font-bold border-b pb-1 mb-1 border-gray-200">
+        ${name} <span class="text-xs text-gray-400 font-normal">(${id})</span>
+      </div>`;
 
-    if (data) {
-        const density = getDensity(data); // 每1万人
+    if (stat) {
+      if (mode === "single") {
+        content += `
+          <div class="flex justify-between">
+            <span class="text-gray-600">Rate:</span>
+            <span class="font-bold">${stat.value.toFixed(1)}</span>
+          </div>
+          <div class="flex justify-between text-xs mt-1">
+            <span class="text-gray-500">Cases:</span>
+            <span>${stat.cases_total?.toLocaleString() ?? 0}</span>
+          </div>
+          <div class="flex justify-between text-xs">
+            <span class="text-gray-500">Solved:</span>
+            <span>${stat.clearance_rate ? stat.clearance_rate.toFixed(1) : 0}%</span>
+          </div>
+        `;
+      } else {
+        const sign = stat.value > 0 ? "+" : "";
+        const color = stat.value > 0 ? "#ef4444" : "#10b981";
 
-        // 计算相对强度 (基于密度)
-        const percentage = maxDensity > 0 ? ((density / maxDensity) * 100).toFixed(1) : "0";
+        // 修复 undefined 显示问题
+        const valPrev = (stat.value_prev !== null && stat.value_prev !== undefined)
+          ? stat.value_prev.toFixed(1) : '<span class="text-gray-300">N/A</span>';
+        const valCurr = (stat.value_current !== null && stat.value_current !== undefined)
+          ? stat.value_current.toFixed(1) : '<span class="text-gray-300">N/A</span>';
 
-        // 格式化数字
-        const totalCasesStr = data.cases_total ? data.cases_total.toLocaleString() : "N/A";
-        // 如果 hz_per_100k 不存在 (比如 State 数据缺失)，则显示 N/A
-        const densityStr = (data.hz_per_100k !== undefined) ? density.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1}) : "N/A";
-
-        layer.bindPopup(`
-            <div style="font-family: sans-serif; font-size: 13px; min-width: 200px;">
-                <h3 style="margin: 0 0 8px 0; font-weight: bold; font-size: 15px; border-bottom: 1px solid #ccc; padding-bottom: 4px;">
-                  ${regionName}
-                </h3>
-                <div style="margin-bottom: 4px; color: #666; font-size: 11px;">
-                  ID: ${regionId}
-                </div>
-
-                <div style="margin-bottom: 6px; font-size: 14px; color: #d32f2f;">
-                  <strong>Cases per 10k: ${densityStr}</strong>
-                </div>
-
-                <div style="margin-bottom: 4px;">
-                  Total Cases: ${totalCasesStr}
-                </div>
-
-                <div style="margin-bottom: 4px;">
-                  Clearance Rate: ${data.clearance_rate}%
-                </div>
-
-                <div style="margin-top: 8px; font-size: 11px; color: #888; border-top: 1px dashed #eee; padding-top: 4px;">
-                  Safety Ranking: Top ${100 - Number(percentage)}% <br/>
-                  (Intensity: ${percentage}% of nation's max)
-                </div>
+        content += `
+          <div class="flex justify-between items-center mb-1">
+            <span class="text-gray-600">Change:</span>
+            <span style="color:${color}; font-weight:bold; font-size:1.1em">${sign}${stat.value.toFixed(1)}</span>
+          </div>
+          <div class="text-xs text-gray-500 border-t pt-1 mt-1">
+            <div class="flex justify-between">
+              <span>${year2}:</span> <span>${valPrev}</span>
             </div>
-        `);
+            <div class="flex justify-between">
+              <span>${year1}:</span> <span>${valCurr}</span>
+            </div>
+          </div>
+        `;
+      }
     } else {
-        layer.bindPopup(`<strong>${feature.properties.name}</strong><br/>No statistics available.`);
+      content += `<div class="text-gray-400 italic text-xs">No data available</div>`;
     }
+    content += `</div>`;
+
+    layer.bindTooltip(content, { sticky: true, direction: "top", className: "custom-tooltip" });
+
+    // 🔥 修复黑边不消失 Bug
+    layer.on({
+      mouseover: (e) => {
+        const l = e.target;
+        l.setStyle({ weight: 3, color: "#666", dashArray: "", fillOpacity: 1 });
+        l.bringToFront();
+      },
+      mouseout: (e) => {
+        const l = e.target;
+        // 重新调用 style 函数恢复颜色
+        // @ts-ignore
+        l.setStyle(style(feature));
+      }
+    });
   };
 
   return (
-    <div className="relative w-full h-screen">
-      <div className="absolute top-4 right-4 z-[1000]">
-         <ControlPanel
-            level={level}
-            setLevel={setLevel}
-            isLoading={isLoading}
-         />
-
-         {/* 动态图例 (Legend) - 显示 Per 10k */}
-         {statsData && maxDensity > 0 && (
-             <div className="mt-2 bg-white/95 p-3 rounded shadow backdrop-blur-sm text-xs border border-slate-200">
-                 <div className="font-bold mb-1.5 text-slate-700">Crime Density (per 10k)</div>
-                 <div className="flex items-center justify-between mb-1 text-[10px] text-slate-500 font-mono">
-                     <span>Low (0)</span>
-                     {/* 显示最大密度值 */}
-                     <span>High ({maxDensity.toFixed(1)})</span>
-                 </div>
-                 <div
-                   className="h-3 w-full rounded shadow-inner"
-                   style={{
-                       background: "linear-gradient(to right, hsl(120,100%,45%), hsl(60,100%,45%), hsl(0,100%,45%))"
-                   }}
-                 ></div>
-             </div>
-         )}
-      </div>
-
-      {isLoading && (
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-[1000] bg-white px-6 py-4 rounded-lg shadow-xl flex items-center gap-3 border border-slate-100">
-          <div className="animate-spin h-5 w-5 border-2 border-blue-600 rounded-full border-t-transparent"></div>
-          <span className="font-medium text-slate-700">Loading Datasets...</span>
+    <div className="relative h-screen w-full overflow-hidden">
+      <div className="absolute top-4 left-4 z-[1000] flex flex-col gap-4">
+        <ControlPanel
+          level={level} setLevel={setLevel}
+          mode={mode} setMode={setMode}
+          year1={year1} setYear1={setYear1}
+          year2={year2} setYear2={setYear2}
+          selectedCrime={selectedCrime} setSelectedCrime={setSelectedCrime}
+          crimeOptions={crimeOptions}
+          isLoading={isLoading}
+        />
+        <div className="rounded-xl bg-white/90 p-3 shadow-lg backdrop-blur text-xs border border-slate-200">
+          <div className="mb-2 font-bold text-slate-700">
+            {mode === "single" ? "Cases per 100k Population" : "Change in Rate"}
+          </div>
+          <div className="h-3 w-full rounded-full shadow-inner mb-1"
+               style={{
+                 background: mode === 'single'
+                   ? 'linear-gradient(to right, #fff5f0, #ef3b2c, #67000d)'
+                   : 'linear-gradient(to right, #10b981, #ffffff, #ef4444)'
+               }}>
+          </div>
+          <div className="flex justify-between text-[10px] text-slate-500 font-medium px-1">
+             {mode === 'single'
+               ? <><span>Low</span><span>High</span></>
+               : <><span>Improved (Green)</span><span>Worsened (Red)</span></>
+             }
+          </div>
         </div>
-      )}
+      </div>
 
       <MapContainer
         center={[51.1657, 10.4515]}
         zoom={6}
-        className="w-full h-full z-0"
+        className="h-full w-full bg-slate-50"
+        zoomControl={false}
       >
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+          attribution='&copy; CARTO'
           url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
         />
 
-        {geoData && statsData && (
-          <GeoJSON
-            key={level}
-            data={geoData}
-            style={styleFunction}
-            onEachFeature={onEachFeature}
-          />
+        {geoData && (
+          <>
+            <MapUpdater geoData={geoData} />
+            <GeoJSON
+              key={`${level}-${mode}-${year1}-${year2}-${selectedCrime}`}
+              data={geoData}
+              style={style}
+              onEachFeature={onEachFeature}
+            />
+          </>
         )}
       </MapContainer>
     </div>

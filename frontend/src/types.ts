@@ -1,22 +1,24 @@
-// src/types.ts
-
 export type AggregationLevel = "state" | "kreis";
+export type ViewMode = "single" | "compare"; // 新增：视角模式
 
+// 下拉菜单选项结构
+export interface CrimeOption {
+  code: string;
+  label: string;
+}
+
+// 统一的数据结构
 export interface CrimeStats {
-  id: string;
+  id: string;   // 区域ID (补0后的)
+  name?: string; // 区域名称
 
-  // 名称可能在不同表里叫法不一样
-  name?: string;       // 通用
-  kreis_name?: string; // Kreis 表特有
-  state?: string;      // State 表特有
+  // 核心数值：在单年模式下是犯罪率，在对比模式下是差值
+  value: number;
 
-  cases_total: number;
-
-  // 核心字段：每10万人发案数 (Häufigkeitszahl)
-  // 注意：州数据如果CSV里没有这个列，这个字段可能是空的
-  hz_per_100k?: number;
-
-  clearance_rate?: number;
+  // 额外信息 (用于 Tooltip)
+  cases_total?: number;      // 案件总数
+  value_current?: number;    // 今年数值 (对比模式用)
+  value_prev?: number;       // 去年数值 (对比模式用)
 }
 
 export type CrimeStatsDict = Record<string, CrimeStats>;
