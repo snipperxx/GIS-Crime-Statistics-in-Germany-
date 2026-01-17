@@ -10,12 +10,24 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@tanstack/react-query": "^5.59.0",
+    "@deck.gl/core": "^9.2.6",
+    "@deck.gl/layers": "^9.2.6",
+    "@deck.gl/react": "^9.2.6",
+    "@tanstack/react-query": "^5.90.18",
+    "@turf/bbox": "^7.3.2",
+    "@turf/buffer": "^7.3.2",
+    "@turf/clean-coords": "^7.3.2",
+    "@turf/kinks": "^7.3.2",
+    "@turf/polygon-to-line": "^7.3.2",
+    "@turf/rewind": "^7.3.2",
+    "@turf/unkink-polygon": "^7.3.2",
     "axios": "^1.7.7",
+    "deck.gl": "^9.2.6",
     "leaflet": "^1.9.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-leaflet": "^5.0.0"
+    "react-leaflet": "^5.0.0",
+    "turf": "^3.0.14"
   },
   "devDependencies": {
     "@eslint/js": "^9.9.0",

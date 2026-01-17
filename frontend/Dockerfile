@@ -3,10 +3,12 @@ FROM node:22-alpine
 WORKDIR /app
 
 # Copy the list of necessary dependencies
+# COPY package.json ./
 COPY package.json ./
 
 # Install dependencies
-RUN yarn install
+# RUN yarn install
+RUN npm i
 
 # Copy the rest of the application files
 COPY . .
