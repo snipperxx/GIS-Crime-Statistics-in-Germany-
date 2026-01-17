@@ -30,7 +30,7 @@ export default function Map() {
   // 1. 初始化 (保持不变)
   useEffect(() => {
     axios.get("/api/crimes").then(res => {
-        setCrimeOptions(res.data.map((item: any) => ({ code: item.crime_code, label: item.crime_label_de })));
+        setCrimeOptions(res.data.map((item: any) => ({ code: item.crime_code, label: item.crime_label })));
     });
   }, []);
 
