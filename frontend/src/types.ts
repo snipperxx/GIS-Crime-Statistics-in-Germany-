@@ -22,3 +22,10 @@ export interface CrimeStats {
 }
 
 export type CrimeStatsDict = Record<string, CrimeStats>;
+
+// change to tree
+export interface CrimeTreeNode {
+  code: string;
+  label: string;
+  children?: CrimeTreeNode[];
+}

@@ -230,7 +230,8 @@ export default function Map() {
 
   return (
     <div className="relative h-screen w-full overflow-hidden">
-      <div className="absolute top-4 left-4 z-[1000] flex flex-col gap-4">
+
+      <div className="absolute top-4 left-4 z-[1000]">
         <ControlPanel
           level={level} setLevel={setLevel}
           mode={mode} setMode={setMode}
@@ -240,6 +241,9 @@ export default function Map() {
           crimeOptions={crimeOptions}
           isLoading={isLoading}
         />
+      {/*    change red process bar to left bottom*/}
+      </div>
+        <div className="absolute bottom-4 left-4 z-[1000]">
         <div className="rounded-xl bg-white/90 p-3 shadow-lg backdrop-blur text-xs border border-slate-200">
           <div className="mb-2 font-bold text-slate-700">
             {mode === "single" ? "Cases per 100k Population" : "Change in Rate"}

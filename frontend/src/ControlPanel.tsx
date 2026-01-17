@@ -1,5 +1,7 @@
 import { AggregationLevel, ViewMode, CrimeOption } from "./types";
-
+import { useState } from 'react';
+import { crimeTree } from './crimeTree';
+import { CrimeTreeNode } from './types';
 interface ControlPanelProps {
   // 状态值
   level: AggregationLevel;
@@ -36,6 +38,79 @@ const ControlPanel = ({
 }: ControlPanelProps) => {
   // 生成年份列表 (2015 - 2024)
   const years = Array.from({ length: 10 }, (_, i) => 2024 - i);
+  // add tree-node const
+  const [isOpen, setIsOpen] = useState(false);
+  const [showChildren, setShowChildren] = useState(true);
+  const getLabel = () => {
+    if (selectedCrime === '------') return 'Total Offenses (Gesamt)';
+    const opt = crimeOptions.find(o => o.code === selectedCrime);
+    return opt ? `${opt.code} - ${opt.label.substring(0, 30)}...` : 'Select...';
+}
+    // 管理展开的节点
+const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
+
+// 切换节点展开/收起
+const toggleNode = (code: string) => {
+  const newExpanded = new Set(expandedNodes);
+  if (newExpanded.has(code)) {
+    newExpanded.delete(code);
+  } else {
+    newExpanded.add(code);
+  }
+  setExpandedNodes(newExpanded);
+};
+
+// 递归渲染树形结构
+  const renderTreeNode = (node: CrimeTreeNode, level: number = 0) => {
+  const hasChildren = node.children && node.children.length > 0;
+  const isExpanded = expandedNodes.has(node.code);
+
+  return (
+    <div key={node.code}>
+      {/* 当前节点 */}
+      <div
+        className={`py-2 hover:bg-blue-50 cursor-pointer text-sm flex items-center ${
+          selectedCrime === node.code ? 'bg-blue-50 text-blue-600 font-medium' : ''
+        }`}
+        style={{ paddingLeft: `${level * 16 + 12}px` }}
+      >
+        {/* 展开/收起按钮 */}
+        {hasChildren && (
+          <span
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleNode(node.code);
+            }}
+            className="mr-2 w-4"
+          >
+            {isExpanded ? '▼' : '▶'}
+          </span>
+        )}
+        {!hasChildren && <span className="mr-2 w-4"></span>}
+
+        {/* 节点文本 */}
+         <span
+          onClick={() => {
+            setSelectedCrime(node.code);
+            setIsOpen(false);
+          }}
+          className="flex-1"
+        >
+          {level === 0 ? node.label : level === 1 ? `${node.label}` : `--${node.label}`}
+        </span>
+
+      </div>
+
+      {/* 子节点 */}
+      {hasChildren && isExpanded && (
+        <div>
+          {node.children!.map(child => renderTreeNode(child, level + 1))}
+        </div>
+      )}
+    </div>
+  );
+};
+
 
   return (
     <div className="min-w-[300px] max-w-[350px] rounded-xl border border-slate-200 bg-white/95 px-5 py-5 shadow-lg backdrop-blur">
@@ -136,23 +211,24 @@ const ControlPanel = ({
       </div>
 
       {/* 4. 犯罪类型下拉框 */}
-      <div className="mb-4">
-        <label className="mb-1 block text-xs font-semibold text-slate-600">Crime Type</label>
-        <select
-          value={selectedCrime}
-          onChange={(e) => setSelectedCrime(e.target.value)}
-          disabled={crimeOptions.length === 0}
-          className="w-full rounded-md border border-slate-200 bg-white py-1.5 px-2 text-sm focus:border-blue-500 focus:outline-none text-ellipsis overflow-hidden"
-        >
-          {crimeOptions.length === 0 && <option>Loading...</option>}
-          {crimeOptions.map((opt) => (
-            <option key={opt.code} value={opt.code}>
-              {/* 如果是总计，显示友好名字，否则显示 Code + Name */}
-              {opt.code === "------" ? "Total Offenses (Gesamt)" : `${opt.code} - ${opt.label.substring(0, 30)}...`}
-            </option>
-          ))}
-        </select>
+      <div className="mb-4 relative">
+  <label className="mb-1 block text-xs font-semibold text-slate-600">Crime Type</label>
+
+  {/* 点击显示/隐藏 */}
+  <div
+    onClick={() => crimeOptions.length > 0 && setIsOpen(!isOpen)}
+    className="w-full rounded-md border border-slate-200 bg-white py-1.5 px-2 text-sm cursor-pointer focus:border-blue-500 text-ellipsis overflow-hidden"
+  >
+    {crimeOptions.length === 0 ? 'Loading...' : getLabel()}
+  </div>
+
+  {/* 下拉菜单 */}
+    {isOpen && crimeOptions.length > 0 && (
+      <div className="absolute z-50 mt-1 w-full bg-white border border-slate-200 rounded-md shadow-lg max-h-96 overflow-auto">
+        {renderTreeNode(crimeTree, 0)}
       </div>
+    )}
+</div>
 
       {/* Loading 状态 */}
       {isLoading && (
