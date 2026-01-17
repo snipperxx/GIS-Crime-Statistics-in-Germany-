@@ -7,7 +7,7 @@ import { interpolateReds } from "d3-scale-chromatic";
 import L from "leaflet";
 
 import ControlPanel from "./ControlPanel";
-import { AggregationLevel, ViewMode, CrimeStatsDict, CrimeOption } from "./types";
+import { AggregationLevel, ViewMode, CrimeStatsDict, Option } from "./types";
 
 // 辅助组件：自动调整视野
 function MapUpdater({ geoData }: { geoData: any }) {
@@ -33,7 +33,7 @@ export default function Map() {
 
   const [geoData, setGeoData] = useState<any>(null);
   const [statsData, setStatsData] = useState<CrimeStatsDict>({});
-  const [crimeOptions, setCrimeOptions] = useState<CrimeOption[]>([]);
+  const [crimeOptions, setCrimeOptions] = useState<Option[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
   // === 1. 初始化：获取犯罪类型 ===
@@ -245,17 +245,17 @@ export default function Map() {
             {mode === "single" ? "Cases per 100k Population" : "Change in Rate"}
           </div>
           <div className="h-3 w-full rounded-full shadow-inner mb-1"
-               style={{
-                 background: mode === 'single'
-                   ? 'linear-gradient(to right, #fff5f0, #ef3b2c, #67000d)'
-                   : 'linear-gradient(to right, #10b981, #ffffff, #ef4444)'
-               }}>
+            style={{
+              background: mode === 'single'
+                ? 'linear-gradient(to right, #fff5f0, #ef3b2c, #67000d)'
+                : 'linear-gradient(to right, #10b981, #ffffff, #ef4444)'
+            }}>
           </div>
           <div className="flex justify-between text-[10px] text-slate-500 font-medium px-1">
-             {mode === 'single'
-               ? <><span>Low</span><span>High</span></>
-               : <><span>Improved (Green)</span><span>Worsened (Red)</span></>
-             }
+            {mode === 'single'
+              ? <><span>Low</span><span>High</span></>
+              : <><span>Improved (Green)</span><span>Worsened (Red)</span></>
+            }
           </div>
         </div>
       </div>

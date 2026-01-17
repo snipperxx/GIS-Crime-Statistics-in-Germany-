@@ -1,39 +1,26 @@
-import { AggregationLevel, ViewMode, CrimeOption } from "../types";
+import { AggregationLevel, ViewMode, Option, ControlPanelProps } from "../types";
 
-interface ControlPanelProps {
-  // 状态值
-  level: AggregationLevel;
-  mode: ViewMode;
-  year1: number;
-  year2: number;
-  selectedCrime: string;
+// interface ControlPanelProps {
+//   // 状态值
+//   level: AggregationLevel;
+//   mode: ViewMode;
+//   year1: number;
+//   year2: number;
+//   selectedCrime: string;
 
-  // 数据源
-  crimeOptions: CrimeOption[];
-  isLoading: boolean;
+//   // 数据源
+//   crimeOptions: Option[];
+//   isLoading: boolean;
 
-  // Setter 函数
-  setLevel: (val: AggregationLevel) => void;
-  setMode: (val: ViewMode) => void;
-  setYear1: (val: number) => void;
-  setYear2: (val: number) => void;
-  setSelectedCrime: (val: string) => void;
-}
+//   // Setter 函数
+//   setLevel: (val: AggregationLevel) => void;
+//   setMode: (val: ViewMode) => void;
+//   setYear1: (val: number) => void;
+//   setYear2: (val: number) => void;
+//   setSelectedCrime: (val: string) => void;
+// }
 
-const ControlPanel = ({
-  level,
-  mode,
-  year1,
-  year2,
-  selectedCrime,
-  crimeOptions,
-  setLevel,
-  setMode,
-  setYear1,
-  setYear2,
-  setSelectedCrime,
-  isLoading,
-}: ControlPanelProps) => {
+const ControlPanel = ({ filter, onChange }: ControlPanelProps) => {
   // 生成年份列表 (2015 - 2024)
   const years = Array.from({ length: 10 }, (_, i) => 2024 - i);
 
@@ -144,9 +131,9 @@ const ControlPanel = ({
         >
           {crimeOptions.length === 0 && <option>Loading...</option>}
           {crimeOptions.map((opt) => (
-            <option key={opt.code} value={opt.code}>
+            <option key={opt.value} value={opt.value}>
               {/* 如果是总计，显示友好名字，否则显示 Code + Name */}
-              {opt.code === "------" ? "Total Offenses (Gesamt)" : `${opt.code} - ${opt.label.substring(0, 30)}...`}
+              {opt.value === "------" ? "Total Offenses (Gesamt)" : `${opt.value} - ${opt.label.substring(0, 30)}...`}
             </option>
           ))}
         </select>

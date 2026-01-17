@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo } from "react";
 import "leaflet/dist/leaflet.css";
 
 import ControlPanel from "./ControlPanel";
-import { AggregationLevel, CrimeStatsDict, CrimeStats } from "../types";
+import { AggregationLevel, CrimeStatsDict, CrimeStats, Option, PanelFilterConfig } from "../types";
 import L from "leaflet";
 import DeckGL from '@deck.gl/react';
 import { GeoJsonLayer } from '@deck.gl/layers';
@@ -11,7 +11,7 @@ import type { Feature, Geometry } from 'geojson';
 import type { PickingInfo } from '@deck.gl/core';
 import { TileLayer } from '@deck.gl/geo-layers';
 import { BitmapLayer } from '@deck.gl/layers';
-import { useGeoData, useStats } from "@/api/mapbox";
+import { useCrime, useGeoData, useStats } from "@/api/mapbox";
 import { defaultStyle, toRgbaCss } from "@/utils/ColorUtils";
 // We need a skeleton page we the first time we load the geo data....
 // 在第一次加载地理信息的时候我们需要一个骨架屏，不然太慢了。。
@@ -22,9 +22,12 @@ export default function geoMap() {
   const [stateGeoData, setStateGeoData] = useState<any>(null);
   const [kreisGeoData, setKreisGeoData] = useState<any>(null);
   const [statsData, setStatsData] = useState<CrimeStatsDict | null>(null);
+  // Crime codes
+  const [crimeCodesData, setCrimeCodesData] = useState<Option[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [filter, setFilter] = useState<PanelFilterConfig>({ components: [] });
   const geoQ = useGeoData();
-  const statsQ = useStats(level);
+  const statsQ = useStats(level, filter);
   // Load other data
   // const isStatsLoading = statsQ.isLoading || statsQ.isFetching;
   // Load geoData
@@ -36,6 +39,8 @@ export default function geoMap() {
   const geoData = useMemo(() => {
     return level === "state" ? stateGeoData : kreisGeoData;
   }, [level, stateGeoData, kreisGeoData]);
+  // Crime codes
+  const crimeQ = useCrime();
   // When to set isLoading, include when user change the level,...
   // I think we need to generalize the filter function so that we don't need many parameters here.
   useEffect(() => {
@@ -44,22 +49,34 @@ export default function geoMap() {
   }, [level])
   // 统一的错误管理
   // Uniform error management.
+  // Use it later.
   const showError = (err: string, other: any) => {
     console.log(err, other);
   }
+
+
+  // === 1. 加载数据 Load data ===
   useEffect(() => {
     if (geoData && statsData)
       setIsLoading(false);
   }, [geoData, statsData])
 
-  // === 0.Request functions ===
-
-  // === 1. 加载数据 ===
   useEffect(() => {
     if (statsQ.data) {
       setStatsData(statsQ.data);
     }
   }, [statsQ.data]);
+  // Crime codes
+  useEffect(() => {
+    if (crimeQ.data) {
+      console.log("Crime codes loaded.");
+      const options = crimeQ.data.map((d: Option) => ({
+        code: d.value,
+        label: d.label,
+      }));
+      setCrimeCodesData(options);
+    }
+  }, [crimeQ.data]);
   // Load geo data at first loading time.
   // 只在首次挂载时候加载地理信息数据
   useEffect(() => {
@@ -69,19 +86,6 @@ export default function geoMap() {
     }
   }, [geoQ.data]);
 
-  // === 辅助函数：统一获取核心指标 (每1万人案件数) ===
-  // 数据库给的是 per 100k，我们除以 10 得到 per 10k
-  const getDensity = (data: CrimeStats | undefined): number => {
-    if (!data || data.hz_per_100k === undefined || data.hz_per_100k === null) return 0;
-    return data.hz_per_100k / 10;
-  };
-
-  // === 辅助函数：智能获取地区名称 ===
-  // 解决 "undefined" 问题：依次查找 kreis_name -> state -> name
-  const getRegionName = (data: CrimeStats | undefined, feature?: any): string => {
-    if (!data) return feature?.properties?.name || "Unknown";
-    return data.kreis_name || data.state || data.name || feature?.properties?.name || "Unknown";
-  };
 
   // === 2. 计算最大值 (基于密度 Density) ===
   const maxDensity = useMemo(() => {
@@ -103,45 +107,6 @@ export default function geoMap() {
     const hue = (1 - t) * 120;
     return `hsl(${hue}, 100%, 45%)`;
   };
-  // deck.gl needs [r,g,b,a]. Convert your CSS hsl(...) (or #cccccc) into RGBA.
-  const hslToRgb = (h: number, s: number, l: number): [number, number, number] => {
-    const c = (1 - Math.abs(2 * l - 1)) * s;
-    const hp = h / 60;
-    const x = c * (1 - Math.abs((hp % 2) - 1));
-    let r1 = 0, g1 = 0, b1 = 0;
-
-    if (hp >= 0 && hp < 1) [r1, g1, b1] = [c, x, 0];
-    else if (hp >= 1 && hp < 2) [r1, g1, b1] = [x, c, 0];
-    else if (hp >= 2 && hp < 3) [r1, g1, b1] = [0, c, x];
-    else if (hp >= 3 && hp < 4) [r1, g1, b1] = [0, x, c];
-    else if (hp >= 4 && hp < 5) [r1, g1, b1] = [x, 0, c];
-    else if (hp >= 5 && hp < 6) [r1, g1, b1] = [c, 0, x];
-
-    const m = l - c / 2;
-    return [
-      Math.round((r1 + m) * 255),
-      Math.round((g1 + m) * 255),
-      Math.round((b1 + m) * 255),
-    ];
-  };
-  function hexToRgb(hex: string) {
-    let r = parseInt(hex.substring(1, 3), 16);
-    let g = parseInt(hex.substring(3, 5), 16);
-    let b = parseInt(hex.substring(5, 7), 16);
-    return { r, g, b };
-  }
-  const cssHslToRgba = (css: string, alpha01: number): [number, number, number, number] => {
-    if (css === "#cccccc") return [204, 204, 204, Math.round(alpha01 * 255)];
-    const m = css.match(/hsl\(([-\d.]+),\s*([-\d.]+)%\s*,\s*([-\d.]+)%\s*\)/);
-    if (!m) return [204, 204, 204, Math.round(alpha01 * 255)];
-    const h = Number(m[1]);
-    const s = Number(m[2]) / 100;
-    const l = Number(m[3]) / 100;
-    const [r, g, b] = hslToRgb(h, s, l);
-    return [r, g, b, Math.round(alpha01 * 255)];
-  }
-
-
   // 选中 Pinneberg 的 feature 再跑
   // === 4. 样式函数 ===
   const styleFunction = (feature: any) => {
