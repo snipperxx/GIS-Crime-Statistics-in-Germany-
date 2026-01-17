@@ -3,128 +3,118 @@ import { CrimeTreeNode } from './types';
 
 export const crimeTree: CrimeTreeNode = {
   code: '------',
-  label: 'Total Offenses',
+  label: 'Total Offences (Overall)',
   children: [
     {
-      code: '111000',
-      label: 'Rape and Sexual Assault',
-    },
-    {
-      code: '210000',
-      label: 'Robbery',
+      code: '892000',
+      label: 'Violent Crime',
       children: [
-        { code: '211000', label: 'Bank Robbery' },
-        { code: '212000', label: 'Store Robbery' },
-        { code: '216000', label: 'Purse Snatching' },
-        { code: '217000', label: 'Street Robbery' },
-        { code: '219000', label: 'Home Invasion Robbery' },
+        { code: '111000', label: 'Rape, Sexual Coercion & Assault (Serious)' },
+        { code: '222000', label: 'Dangerous & Serious Bodily Harm' },
+        { code: '224000', label: 'Simple Bodily Harm (Intentional)' },
+        { code: '892500', label: 'Murder & Manslaughter' },
+        {
+          code: '210000',
+          label: 'Robbery & Extortion',
+          children: [
+            { code: '211000', label: 'Robbery of Financial Institutions' },
+            { code: '212000', label: 'Robbery of Shops/Cash Offices' },
+            { code: '216000', label: 'Handbag Robbery' },
+            { code: '217000', label: 'Street Robbery' },
+            { code: '219000', label: 'Robbery in Residences' },
+          ]
+        },
       ]
     },
     {
-      code: '222000',
-      label: 'Aggravated Assault',
-    },
-    {
-      code: '224000',
-      label: 'Simple Assault',
-    },
-    {
       code: '****00',
-      label: 'Theft',
+      label: 'Property Crime',
       children: [
         {
           code: '3***00',
           label: 'Simple Theft',
           children: [
-            { code: '326*00', label: 'Shoplifting' },
+            { code: '326*00', label: 'Simple Shoplifting' },
+            { code: '*26*00', label: 'Shoplifting (Total)' },
           ]
         },
         {
           code: '4***00',
-          label: 'Aggravated Theft',
+          label: 'Serious Theft & Burglary',
           children: [
-            { code: '435*00', label: 'Residential Burglary' },
-            { code: '436*00', label: 'Daytime Burglary' },
+            { code: '435*00', label: 'Burglary of a Dwelling' },
+            { code: '436*00', label: 'Daytime Burglary of a Dwelling' },
           ]
         },
-        { code: '***100', label: 'Motor Vehicle Theft' },
-        { code: '***200', label: 'Motorcycle Theft' },
-        { code: '***300', label: 'Bicycle Theft' },
-        { code: '*26*00', label: 'Shoplifting Total' },
-        { code: '*50*00', label: 'Theft from/of Motor Vehicles' },
-        { code: '*90*00', label: 'Pickpocketing' },
+        {
+          code: '***100',
+          label: 'Vehicle Theft',
+          children: [
+            { code: '***100', label: 'Theft of Motor Vehicles' },
+            { code: '***200', label: 'Theft of Mopeds/Motorbikes' },
+            { code: '***300', label: 'Theft of Bicycles' },
+            { code: '*50*00', label: 'Theft from Motor Vehicles' },
+          ]
+        },
+        { code: '*90*00', label: 'Pickpocketing (Total)' },
+        { code: '674000', label: 'Property Damage (Total)' },
+        { code: '899500', label: 'Graffiti Damage' },
       ]
     },
     {
       code: '510000',
-      label: 'Fraud',
+      label: 'Fraud & Economic Crime',
       children: [
-        { code: '515000', label: 'Obtaining Services by Deception' },
+        { code: '515000', label: 'Fraudulent Obtaining of Services' },
         { code: '515001', label: 'Fare Evasion' },
+        { code: '530000', label: 'Misappropriation' },
+        { code: '540000', label: 'Document Forgery' },
+        { code: '630000', label: 'Money Laundering/Receiving Stolen Goods' },
       ]
-    },
-    {
-      code: '530000',
-      label: 'Embezzlement',
-    },
-    {
-      code: '540000',
-      label: 'Document Forgery',
-    },
-    {
-      code: '621100',
-      label: 'Resisting Law Enforcement',
-      children: [
-        { code: '621110', label: 'Resisting Arrest' },
-        { code: '621120', label: 'Assault on Officer' },
-      ]
-    },
-    {
-      code: '630000',
-      label: 'Receiving Stolen Goods & Money Laundering',
-    },
-    {
-      code: '640000',
-      label: 'Arson',
-    },
-    {
-      code: '674000',
-      label: 'Property Damage',
-    },
-    {
-      code: '725000',
-      label: 'Immigration Law Violations',
     },
     {
       code: '730000',
-      label: 'Drug Offenses',
-    },
-    {
-      code: '890000',
-      label: 'Total Offenses (excl. Immigration)',
-    },
-    {
-      code: '892000',
-      label: 'Violent Crime',
-    },
-    {
-      code: '892500',
-      label: 'Murder and Manslaughter',
+      label: 'Drug & Organized Crime',
+      children: [
+        { code: '730000', label: 'Narcotic Offences (Total)' },
+      ]
     },
     {
       code: '897000',
-      label: 'Cybercrime',
+      label: 'Cybercrime & Digital Offences',
       children: [
-        { code: '980100', label: 'Cybercrime (Narrow Definition)' },
+        { code: '980100', label: 'Cybercrime (Strict Definition)' },
       ]
     },
     {
       code: '899000',
-      label: 'Street Crime',
+      label: 'Street Crime & Public Order',
+      children: [
+        {
+          code: '621100',
+          label: 'Resistance/Assault on Officers',
+          children: [
+            { code: '621020', label: 'Resistance against Officers' },
+            { code: '621110', label: 'Resistance against Officers' },
+            { code: '621120', label: 'Assault on Officers' },
+          ]
+        },
+      ]
     },
     {
-      code: '899500',
-      label: 'Graffiti Vandalism',
+      code: '640000',
+      label: 'Arson & Fire Hazards',
+    },
+    {
+      code: '725000',
+      label: 'Immigration & Asylum Offences',
+      children: [
+        { code: '972500', label: 'Illegal Entry/Residence' },
+      ]
+    },
+    {
+      code: '890000',
+      label: 'Total Offences (excl. Immigration)',
     },
   ]
 };
