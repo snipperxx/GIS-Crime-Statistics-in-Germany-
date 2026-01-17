@@ -8,7 +8,26 @@ import L from "leaflet";
 
 import ControlPanel from "./ControlPanel";
 import { AggregationLevel, ViewMode, CrimeStatsDict, CrimeOption } from "./types";
-
+// === 德国联邦州名称 -> ID 映射表 ===
+// 必须严格匹配 GeoJSON 里的 properties.id 或 properties.name
+const STATE_MAPPING: Record<string, string> = {
+  "Schleswig-Holstein": "01",
+  "Hamburg": "02",
+  "Niedersachsen": "03",
+  "Bremen": "04",
+  "Nordrhein-Westfalen": "05",
+  "Hessen": "06",
+  "Rheinland-Pfalz": "07",
+  "Baden-Württemberg": "08",
+  "Bayern": "09",
+  "Saarland": "10",
+  "Berlin": "11",
+  "Brandenburg": "12",
+  "Mecklenburg-Vorpommern": "13",
+  "Sachsen": "14",
+  "Sachsen-Anhalt": "15",
+  "Thüringen": "16"
+};
 // 辅助组件：自动调整视野
 function MapUpdater({ geoData }: { geoData: any }) {
   const map = useMap();
@@ -120,18 +139,33 @@ export default function Map() {
   }, [statsData, mode]);
 
   // === 5. 核心：ID 标准化辅助函数 ===
+// === 5. 核心：ID 标准化辅助函数 (最终修复版) ===
   const getNormalizedId = (feature: any) => {
-    // 兼容后端返回的 id 以及常见的 RS, ARS, AGS
-    const rawId = feature.properties.id || feature.properties.RS || feature.properties.ARS || feature.properties.AGS;
+    // 获取原始值，可能是 "Sachsen" (名字) 也可能是 "14" (数字)
+    const rawId = feature.properties.id || feature.properties.name || feature.properties.GEN;
 
     if (!rawId) return "UNKNOWN";
 
-    const strId = String(rawId);
+    let strId = String(rawId).trim();
 
+    // === 新增逻辑：如果是 State 且 ID 是字母开头（说明是名字），查表转换 ===
+    if (level === "state" && isNaN(Number(strId))) {
+      const mappedId = STATE_MAPPING[strId];
+      if (mappedId) {
+        // console.log(`Mapping "${strId}" -> "${mappedId}"`); // 调试用
+        return mappedId;
+      }
+      // 如果查不到表（比如拼写不同），返回原始值试试，或者返回 UNKNOWN
+      console.warn(`无法映射州名: ${strId}`);
+    }
+
+    // 原有逻辑：数字补零
     if (level === "state") {
-      return strId.padStart(2, "0"); // "1" -> "01"
+      // 移除可能存在的 .0
+      strId = strId.replace(/\.0+$/, "");
+      return strId.padStart(2, "0");
     } else {
-      return strId.padStart(5, "0"); // "1001" -> "01001"
+      return strId.padStart(5, "0");
     }
   };
 
@@ -275,8 +309,7 @@ export default function Map() {
           <>
             <MapUpdater geoData={geoData} />
             <GeoJSON
-              key={`${level}-${mode}-${year1}-${year2}-${selectedCrime}`}
-              data={geoData}
+              key={`${level}-${mode}-${year1}-${year2}-${selectedCrime}-${isLoading ? 'loading' : 'loaded'}`}              data={geoData}
               style={style}
               onEachFeature={onEachFeature}
             />
