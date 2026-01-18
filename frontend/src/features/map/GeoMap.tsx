@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo } from "react";
 import "leaflet/dist/leaflet.css";
 
 import ControlPanel from "./ControlPanel";
-import { AggregationLevel, CrimeStatsDict, CrimeStats, Option, PanelFilterConfig } from "../types";
+import { AggregationLevel, CrimeStatsDict, CrimeStats, Option, PanelFilterConfig, panelState, PropertiesType } from "../../types";
 import L from "leaflet";
 import DeckGL from '@deck.gl/react';
 import { GeoJsonLayer } from '@deck.gl/layers';
@@ -12,22 +12,34 @@ import type { PickingInfo } from '@deck.gl/core';
 import { TileLayer } from '@deck.gl/geo-layers';
 import { BitmapLayer } from '@deck.gl/layers';
 import { useCrime, useGeoData, useStats } from "@/api/mapbox";
-import { defaultStyle, toRgbaCss } from "@/utils/ColorUtils";
+import { calculateColorScale, defaultStyle, toRgbaCss } from "@/utils/ColorUtils";
+import { defaultPanelValues } from "@/utils/constants";
+import * as d3Scale from "d3-scale";
+import { useAppDispatch, useAppSelector } from "@/app/hooks";
+import { selectFilterConfig, selectFilterValues, selectIsLoading, setFilterValues, setIsLoading } from "@/features/map/mapSlice";
 // We need a skeleton page we the first time we load the geo data....
 // 在第一次加载地理信息的时候我们需要一个骨架屏，不然太慢了。。
 // 怎么弄呢。。。后面再写吧
-export default function geoMap() {
-  const [level, setLevel] = useState<AggregationLevel>("state");
+export default function GeoMap() {
   // 分开存储速度快点
   const [stateGeoData, setStateGeoData] = useState<any>(null);
   const [kreisGeoData, setKreisGeoData] = useState<any>(null);
   const [statsData, setStatsData] = useState<CrimeStatsDict | null>(null);
   // Crime codes
   const [crimeCodesData, setCrimeCodesData] = useState<Option[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [filter, setFilter] = useState<PanelFilterConfig>({ components: [] });
+
+
+  // react dux
+  const dispatch = useAppDispatch();
+  const filterValues = useAppSelector(selectFilterValues);
+  const filterConfig = useAppSelector(selectFilterConfig);
+  const isLoading = useAppSelector(selectIsLoading);
+  // Color scales
+  const [colorScales, setColorScales] = useState<d3Scale.ScaleSequential<string, never> | null | d3Scale.ScaleLinear<string, string, never> | Function>(null);
   const geoQ = useGeoData();
-  const statsQ = useStats(level, filter);
+  const statsQ = useStats(filterValues);
+  // Crime codes
+  const crimeQ = useCrime();
   // Load other data
   // const isStatsLoading = statsQ.isLoading || statsQ.isFetching;
   // Load geoData
@@ -37,16 +49,19 @@ export default function geoMap() {
   // 当前层级对应的 geo data（geo 只加载一次，但这里根据 level 选择显示哪个）
   // 若是对比视图的话，我再想想
   const geoData = useMemo(() => {
-    return level === "state" ? stateGeoData : kreisGeoData;
-  }, [level, stateGeoData, kreisGeoData]);
-  // Crime codes
-  const crimeQ = useCrime();
+    // Filter values为空
+    if (!filterValues || !filterValues.level) return null;
+    return filterValues.level === "state" ? stateGeoData : kreisGeoData;
+  }, [stateGeoData, kreisGeoData]);
+
   // When to set isLoading, include when user change the level,...
   // I think we need to generalize the filter function so that we don't need many parameters here.
   useEffect(() => {
     console.log("Is loading...");
-    setIsLoading(true);
-  }, [level])
+    statsQ.refetch(filterValues);
+    dispatch(setIsLoading(true));
+    // console.log(filterValues);
+  }, [filterValues])
   // 统一的错误管理
   // Uniform error management.
   // Use it later.
@@ -55,10 +70,10 @@ export default function geoMap() {
   }
 
 
-  // === 1. 加载数据 Load data ===
+  // Load data 加载数据
   useEffect(() => {
     if (geoData && statsData)
-      setIsLoading(false);
+      dispatch(setIsLoading(false));
   }, [geoData, statsData])
 
   useEffect(() => {
@@ -85,86 +100,24 @@ export default function geoMap() {
       setKreisGeoData(geoQ.data.geoKreisRes);
     }
   }, [geoQ.data]);
+  // === Calculate color ranges ===
+  useEffect(() => {
+    if (!statsData) return;
+    setColorScales(calculateColorScale(statsData, filterValues));
+    // 过滤器或数据变化时都需要重新计算色阶
+  }, [statsData, filterValues]);
 
-
-  // === 2. 计算最大值 (基于密度 Density) ===
-  const maxDensity = useMemo(() => {
-    if (!statsData) return 0;
-    // 提取所有区域的 Density，找出最大值
-    const values = Object.values(statsData).map((d) => getDensity(d));
-    return Math.max(...values);
-  }, [statsData]);
-
-  // === 3. 颜色生成 (基于密度 Density) ===
-  const getNormalizedColor = (density: number) => {
-    if (density === 0 || maxDensity === 0) return "#cccccc"; // 无数据或0用灰色
-
-    const ratio = maxDensity === 0 ? 0 : Math.min(1, density / maxDensity);
-    const t = Math.pow(ratio, 0.5); // 0.5=开方(提升低值对比); 也可以 0.6~0.8 试试
-
-    // 颜色算法: 120(绿) -> 0(红)
-    // 密度越高 -> ratio越大 -> hue越接近0 (红)
-    const hue = (1 - t) * 120;
-    return `hsl(${hue}, 100%, 45%)`;
-  };
-  // 选中 Pinneberg 的 feature 再跑
-  // === 4. 样式函数 ===
-  const styleFunction = (feature: any) => {
-
-
-    // console.log(feature, statsData);
-    // Find Hamburg
-    // console.log(feature.properties.name);
-    // if (feature.properties.name.indexOf("Hamburg") != -1 && statsData) {
-    //   console.log(feature, statsData['02000'], String(feature.properties.id));
-    // }
-    // let _test = kinks(feature);
-    // if (_test.features && _test.features.length > 0) {
-    //   console.log(_test, feature.properties.id);
-    // }
-    if (feature.properties.id == "02000") {
-      // const f = geoKreisRes.features.find((x: any) => String(x.properties.id) === "01056");
-      // feature
-      // console.log(analyzeFeature(feature));
-      // const rings = feature.geometry.type === "Polygon" ? feature.geometry.coordinates : feature.geometry.coordinates[0];
-      // const outer = rings[0];
-      // const ring1 = rings[1];
-      // const testPt = ring1[0];          // 取 ring1 的第一个点
-      // console.log("ring1 inside outer?", pointInRing(testPt, outer));
-      // feature = dropHoles(feature);
-
-      // const rings = feature.geometry.coordinates;
-      // const a0 = signedArea(rings[0][0]);
-      // const a1 = signedArea(rings[0][1]);
-      // console.log({ a0, a1, sameDirection: (a0 > 0) === (a1 > 0) });
-      console.log(feature);
-
-    } else {
-      // return defaultStyle;
-    }
-    if (!statsData || !feature.properties) return toRgbaCss(defaultStyle.fillColor, defaultStyle.fillOpacity);
-
-    const regionId = String(feature.properties.id);
-    const dataEntry = statsData[regionId];
-
-    if (!dataEntry) return toRgbaCss(defaultStyle.fillColor, defaultStyle.fillOpacity);
-
-    // 使用密度来决定颜色
-    const density = getDensity(dataEntry);
-    // console.log(density);
-    const ret = {
-      ...defaultStyle,
-      fillColor: getNormalizedColor(density),
-    };
-    return toRgbaCss(ret.fillColor, ret.fillOpacity);
+  // === Map settings ==
+  // Returns deck.gl color as [r,g,b,a]
+  const styleFunction = (feature: Feature<Geometry, PropertiesType>) => {
+    return colorScales && colorScales(Number(feature.properties.id)) || "#cbd5e1";
   };
 
   const layers = useMemo(() => {
     if (!geoData) return [];
-
     return [
       new GeoJsonLayer({
-        id: `geojson-${level}`,
+        id: `geojson`,
         data: geoData,
         pickable: true,
         autoHighlight: true,
@@ -174,70 +127,76 @@ export default function geoMap() {
         getLineColor: [255, 255, 255, 200],
         lineWidthMinPixels: 1,
         // Previous used styleFunction
-        getFillColor: (feature: any) => {
+        getFillColor: (feature: Feature<Geometry, PropertiesType>) => {
           // 复用你原来的 leaflet style 逻辑
-          const s = styleFunction(feature);
+          const s = toRgbaCss(styleFunction(feature));
           // console.log(cssHslToRgba(s.fillColor, s.fillOpacity))
           return s;
         },
 
         updateTriggers: {
-          getFillColor: [statsData, maxDensity, level],
+          // Recompute colors when data, filters, or scale changes
+          getFillColor: [statsData, filterValues, colorScales],
         },
       }),
     ];
-  }, [geoData, level, statsData, maxDensity]);
+  }, [geoData, statsData]);
   // === 5. 弹窗信息 (Popup) ===
-  const onEachFeature = (feature: any, layer: L.Layer) => {
-    if (!statsData) return;
+  // const onEachFeature = (feature: any, layer: L.Layer) => {
+  //   if (!statsData) return;
 
-    const regionId = String(feature.properties.id);
-    const data = statsData[regionId];
-    const regionName = getRegionName(data, feature);
+  //   const regionId = String(feature.properties.id);
+  //   const data = statsData[regionId];
+  //   const regionName = getRegionName(data, feature);
 
-    if (data) {
-      const density = getDensity(data); // 每1万人
+  //   if (data) {
+  //     const density = getDensity(data); // 每1万人
 
-      // 计算相对强度 (基于密度)
-      const percentage = maxDensity > 0 ? ((density / maxDensity) * 100).toFixed(1) : "0";
+  //     // 计算相对强度 (基于密度)
+  //     const percentage = maxDensity > 0 ? ((density / maxDensity) * 100).toFixed(1) : "0";
 
-      // 格式化数字
-      const totalCasesStr = data.cases_total ? data.cases_total.toLocaleString() : "N/A";
-      // 如果 hz_per_100k 不存在 (比如 State 数据缺失)，则显示 N/A
-      const densityStr = (data.hz_per_100k !== undefined) ? density.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "N/A";
+  //     // 格式化数字
+  //     const totalCasesStr = data.cases_total ? data.cases_total.toLocaleString() : "N/A";
+  //     // 如果 hz_per_100k 不存在 (比如 State 数据缺失)，则显示 N/A
+  //     const densityStr = (data.hz_per_100k !== undefined) ? density.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "N/A";
 
-      layer.bindPopup(`
-            <div style="font-family: sans-serif; font-size: 13px; min-width: 200px;">
-                <h3 style="margin: 0 0 8px 0; font-weight: bold; font-size: 15px; border-bottom: 1px solid #ccc; padding-bottom: 4px;">
-                  ${regionName}
-                </h3>
-                <div style="margin-bottom: 4px; color: #666; font-size: 11px;">
-                  ID: ${regionId}
-                </div>
+  //     layer.bindPopup(`
+  //           <div style="font-family: sans-serif; font-size: 13px; min-width: 200px;">
+  //               <h3 style="margin: 0 0 8px 0; font-weight: bold; font-size: 15px; border-bottom: 1px solid #ccc; padding-bottom: 4px;">
+  //                 ${regionName}
+  //               </h3>
+  //               <div style="margin-bottom: 4px; color: #666; font-size: 11px;">
+  //                 ID: ${regionId}
+  //               </div>
 
-                <div style="margin-bottom: 6px; font-size: 14px; color: #d32f2f;">
-                  <strong>Cases per 10k: ${densityStr}</strong>
-                </div>
+  //               <div style="margin-bottom: 6px; font-size: 14px; color: #d32f2f;">
+  //                 <strong>Cases per 10k: ${densityStr}</strong>
+  //               </div>
 
-                <div style="margin-bottom: 4px;">
-                  Total Cases: ${totalCasesStr}
-                </div>
+  //               <div style="margin-bottom: 4px;">
+  //                 Total Cases: ${totalCasesStr}
+  //               </div>
 
-                <div style="margin-bottom: 4px;">
-                  Clearance Rate: ${data.clearance_rate}%
-                </div>
+  //               <div style="margin-bottom: 4px;">
+  //                 Clearance Rate: ${data.clearance_rate}%
+  //               </div>
 
-                <div style="margin-top: 8px; font-size: 11px; color: #888; border-top: 1px dashed #eee; padding-top: 4px;">
-                  Safety Ranking: Top ${100 - Number(percentage)}% <br/>
-                  (Intensity: ${percentage}% of nation's max)
-                </div>
-            </div>
-        `);
-    } else {
-      layer.bindPopup(`<strong>${feature.properties.name}</strong><br/>No statistics available.`);
-    }
-  };
+  //               <div style="margin-top: 8px; font-size: 11px; color: #888; border-top: 1px dashed #eee; padding-top: 4px;">
+  //                 Safety Ranking: Top ${100 - Number(percentage)}% <br/>
+  //                 (Intensity: ${percentage}% of nation's max)
+  //               </div>
+  //           </div>
+  //       `);
+  //   } else {
+  //     layer.bindPopup(`<strong>${feature.properties.name}</strong><br/>No statistics available.`);
+  //   }
+  // };
 
+  // 改变Filter
+  // To Do
+  const changeFilter = (nextValues: panelState) => {
+    dispatch(setFilterValues(nextValues));
+  }
 
   // Memoize the basemap TileLayer
   const basemap = useMemo(
@@ -255,7 +214,7 @@ export default function geoMap() {
           // deck.gl TileLayer exposes bbox as {west, south, east, north}
           const { west, south, east, north } = props.tile.bbox;
           return new BitmapLayer(props, {
-            data: null,
+            data: undefined,
             image: props.data,
             bounds: [west, south, east, north],
           });
@@ -270,21 +229,21 @@ export default function geoMap() {
 
   return (
     <div className="relative w-full h-screen">
-      <div className="absolute top-4 right-4 z-[1000]">
+      <div className="absolute top-4 left-4 z-[1000]">
         <ControlPanel
-          level={level}
-          setLevel={setLevel}
           isLoading={isLoading}
+          config={filterConfig}
+          values={filterValues}
+          onValueChange={changeFilter}
         />
 
         {/* 动态图例 (Legend) - 显示 Per 10k */}
-        {statsData && maxDensity > 0 && (
+        {/*statsData && maxDensity > 0 && (
           <div className="mt-2 bg-white/95 p-3 rounded shadow backdrop-blur-sm text-xs border border-slate-200">
             <div className="font-bold mb-1.5 text-slate-700">Crime Density (per 10k)</div>
             <div className="flex items-center justify-between mb-1 text-[10px] text-slate-500 font-mono">
               <span>Low (0)</span>
               <span>High ({maxDensity.toFixed(1)})</span>
-              {/* <!--最大密度值 --> */}
             </div>
             <div
               className="h-3 w-full rounded shadow-inner"
@@ -293,7 +252,7 @@ export default function geoMap() {
               }}
             ></div>
           </div>
-        )}
+        )*/}
       </div>
 
       {isLoading && (

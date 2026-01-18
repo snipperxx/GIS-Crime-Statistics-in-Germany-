@@ -1,5 +1,7 @@
 import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import GeoMap from "./components/GeoMap";
+import GeoMap from "./features/map/GeoMap";
+import { Provider } from 'react-redux'
+import store from './app/store'
 
 const queryClient = new QueryClient({
     queryCache: new QueryCache({
@@ -15,6 +17,6 @@ const queryClient = new QueryClient({
         },
     },
 });
-const App = () => <QueryClientProvider client={queryClient}><GeoMap></GeoMap></QueryClientProvider>;
+const App = () => <Provider store={store}><QueryClientProvider client={queryClient}><GeoMap></GeoMap></QueryClientProvider></Provider>;
 
 export default App;

@@ -1,3 +1,10 @@
+import { CrimeStatsDict, panelState } from "@/types";
+import * as d3Scale from "d3-scale";
+import {
+  interpolateReds,
+  interpolateBlues,
+  interpolateGreens,
+} from "d3-scale-chromatic";
 type RGBA = { r: number; g: number; b: number; a: number };
 export const defaultStyle = {
   fillColor: "#ccc",
@@ -216,3 +223,38 @@ function clamp255(n: number): number {
   if (!Number.isFinite(n)) return 0;
   return Math.min(255, Math.max(0, Math.round(n)));
 }
+
+// Color scale for legend
+// 图例的颜色
+export const calculateColorScale = (
+  data: CrimeStatsDict | null,
+  filterValues: panelState,
+) => {
+  if (!filterValues || !data) return () => "#cbd5e1";
+  let mode = filterValues[2];
+  const key = filterValues[3];
+
+  const values = Object.values(data).map((d: any) => d.value);
+  if (values.length === 0) return () => "#cbd5e1";
+
+  if (mode === "single") {
+    // 动态获取最大值，避免硬编码
+    // 正常 Crime Rate 可能是 0.15, Clearance Rate 可能是 0.9, Gun Share 可能是 0.005
+    const maxVal = Math.max(...values) || 0.1;
+
+    // 不同的key给不同的颜色区间key
+    // Give different color ranges for different keys.
+    if (key === "clearance_rate")
+      return d3Scale.scaleSequential(interpolateGreens).domain([0, maxVal]); // 破案率用绿色
+    if (key === "suspects_male_share")
+      return d3Scale.scaleSequential(interpolateBlues).domain([0, maxVal]); // 男性比例用蓝色
+
+    return d3Scale.scaleSequential(interpolateReds).domain([0, maxVal]);
+  } else {
+    const maxChange = Math.max(...values.map(Math.abs)) || 0.01;
+    return d3Scale
+      .scaleLinear<string>()
+      .domain([-maxChange, 0, maxChange])
+      .range(["#10b981", "#ffffff", "#ef4444"]);
+  }
+};

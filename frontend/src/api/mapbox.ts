@@ -1,4 +1,9 @@
-import { PanelFilterConfig, PanelFilterComponent } from "@/types";
+import {
+  PanelFilterConfig,
+  PanelFilterComponent,
+  panelState,
+  PanelValue,
+} from "@/types";
 import { useQuery } from "@tanstack/react-query";
 // 地图相关请求统一放到这里
 import axios from "axios";
@@ -18,37 +23,28 @@ export const useGeoData = () => {
     placeholderData: (previousData) => previousData, // Keep previous data to prevent 闪烁
   });
 };
-const constructStatsParams = (filter: PanelFilterConfig) => {
-  const components = filter.components;
-  if (components.length === 0) {
-    return {};
+const constructStatsParams = (filter: panelState) => {
+  if (!filter) return {};
+  let entries = Object.entries(filter);
+
+  console.log(entries);
+  const params: { [key: string]: PanelValue } = {};
+  for (const [key, value] of entries) {
+    if (value == null) continue;
+    params[key] = value;
   }
-  const params: { [key: string]: string } = {};
-  components.forEach((comp: PanelFilterComponent) => {
-    // No need for button, because we don't need button for filter....only options, radio...
-    // 不用按钮，因为只存在选择之类的，暂时没有按钮需求，有的话也只是选择框option, radio什么的，多选框
-    if (comp.type === "select") {
-      // 如果是select，那就取name和当前的值
-      params[comp.name] = comp.selectedValue;
-    } else if (comp.type == "switch") {
-      params[comp.name] = comp.selectedButton?.key;
-    } else if (comp.type == "options") {
-      // Only need options which have been selected.
-      params[comp.name] = JSON.stringify(
-        comp.options
-          .filter((option) => option.selected)
-          .map((option) => option.value),
-      );
-    }
-  });
+  // 太绝了....。。。为啥请求不成功啊woc
+  params["crime"] &&
+    (params["crime"] == "All" ? (params["crime"] = "------") : "");
   return params;
 };
-export const useStats = (level: string, filter: PanelFilterConfig) => {
+export const useStats = (filter: panelState) => {
+  // console.log("filter", filter);
   return useQuery({
-    queryKey: ["stats", level, filter],
+    queryKey: ["/api/map-data", filter],
     queryFn: async () =>
       axios
-        .post(`/api/stats/${level}`, constructStatsParams(filter))
+        .post(`/api/map-data`, constructStatsParams(filter))
         .then((r) => r.data),
     staleTime: 2 * 60 * 1000, // 2min cache
     placeholderData: (prev) => prev,
@@ -60,8 +56,8 @@ export const useStats = (level: string, filter: PanelFilterConfig) => {
 // Get crime data
 export const useCrime = () => {
   return useQuery({
-    queryKey: ["crime"],
-    queryFn: async () => axios.get(`/api/crime`).then((r) => r.data),
+    queryKey: ["crimes"],
+    queryFn: async () => axios.get(`/api/crimes`).then((r) => r.data),
     staleTime: Infinity, // Never refetch because it won't change...
     refetchOnWindowFocus: false,
     placeholderData: (previousData) => previousData, // Keep previous data to prevent 闪烁

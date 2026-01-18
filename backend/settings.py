@@ -2,7 +2,7 @@ from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     # 代码只用到了这个
-    database_url: str = "postgresql://student:student@database:5432/geographic-information-systems"
+    database_url: str = "postgresql://student:password@database:5432/geographic-information-systems"
 
     class Config:
         env_file = ".env"

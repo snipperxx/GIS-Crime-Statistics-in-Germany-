@@ -3,7 +3,7 @@ export type ViewMode = "single" | "compare"; // 新增：视角模式
 
 // 下拉菜单选项结构
 export interface Option {
-  value: string;
+  value: string | number;
   label: string;
 }
 
@@ -33,65 +33,109 @@ export interface StatsQuery {
   year2: number;
   crime: string;
 }
-
-// Panel filters
-export type PanelFilterType = "button" | "select";
-export interface PanelButtonConfig {
-  // type: PanelFilterType;
+export type PanelValue = string | boolean | null;
+// Set a condition key to control components status
+// 设置组件状态的
+// Id only used for nested rules, but name for query
+export type VisibleWhen =
+  | { key: string; op: "eq"; value: PanelValue }
+  | { key: string; op: "neq"; value: PanelValue }
+  | { key: string; op: "in"; values: PanelValue[] }
+  | { key: string; op: "exists" }
+  | { all: VisibleWhen[] }
+  | { any: VisibleWhen[] }
+  | { not: VisibleWhen };
+export interface FilterBaseComponent {
+  // Component id, unique
+  id?: number;
   // Component name
   name: string;
-  type: "button";
-  // Button title 按钮标题
-  label: string;
-  // Button Key, for filter
+  // Component key, for query
   key: string;
+  type: string;
+  // value?: string | number;
+  visibleWhen?: VisibleWhen;
+  disabledWhen?: VisibleWhen; // 可选：同理还能控制禁用
+  // 是否为group
+  isGroup?: boolean;
+}
+// Panel filters
+export interface PanelButtonConfig extends FilterBaseComponent {
+  type: "button";
+  // Button Key, for filter
 }
 // Switch like single Year / compare Year
-export interface PanelSwitchsConfig {
-  id: number;
-  name: string;
-  key: string;
+export interface PanelSwitchsConfig extends FilterBaseComponent {
   type: "switch";
   // Equal as button groups
   buttons: PanelButtonConfig[];
 }
-export interface PanelSelectConfig {
-  id: number;
-  name: string;
-  // The key for query, and name for display.
-  // 请求要用的
-  key: string;
+export interface PanelSelectConfig extends FilterBaseComponent {
   type: "select";
   options: Option[];
 }
-export interface PanelOptionConfig {
-  name: string;
+export interface PanelOptionConfig extends FilterBaseComponent {
   type: "option";
   // 需要label和value
   label: string;
   value: string;
 }
-export interface PanelOptionGroupConfig {
-  id: number;
-  name: string;
-  key: string;
+export interface PanelOptionGroupConfig extends FilterBaseComponent {
   type: "options";
   options: Array<PanelOptionConfig>;
+}
+// switch组，一行放几个那种
+export interface PanelGroupConfig extends FilterBaseComponent {
+  type: "group";
+  children: PanelFilterComponent[];
 }
 export type PanelFilterComponent =
   | PanelButtonConfig
   | PanelSwitchsConfig
   | PanelSelectConfig
-  | PanelOptionGroupConfig;
+  | PanelOptionGroupConfig
+  | PanelGroupConfig;
 export interface PanelFilterConfig {
   components: Array<PanelFilterComponent>;
 }
-export type PanelValue = string | boolean | null;
-export type panelState = Record<number, PanelValue>;
+
+export type panelState = Record<string, PanelValue>;
 // Control Panel
 
 export interface ControlPanelProps {
   config: PanelFilterConfig; // 父传：组件结构、options、buttons
   values: panelState; // 父传：当前选择结果（状态）
-  onValueChange: (id: number, value: PanelValue) => void; // 子回：id + value
+  onValueChange: (nextValue: panelState) => void; // 子回：id + value
 }
+export function evalVisible(
+  rule: VisibleWhen | undefined,
+  values: Record<string, PanelValue>,
+): boolean {
+  if (!rule) return true;
+
+  if ("all" in rule) return rule.all.every((r) => evalVisible(r, values));
+  if ("any" in rule) return rule.any.some((r) => evalVisible(r, values));
+  if ("not" in rule) return !evalVisible(rule.not, values);
+  // console.log("FUCKED", rule, values[rule.key], rule.key);
+  if ("key" in rule) {
+    const v = values[rule.key];
+    switch (rule.op) {
+      case "eq":
+        return v === rule.value;
+      case "neq":
+        return v !== rule.value;
+      case "in":
+        return rule.values.includes(v);
+      case "exists":
+        return v !== undefined && v !== null && v !== "";
+    }
+  }
+
+  return true;
+}
+
+export type PropertiesType = {
+  id: string;
+  name: string;
+  // color: string;
+};
