@@ -1,5 +1,8 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
-import { defaultPanelConfig, defaultPanelValues } from "@/utils/constants";
+import {
+  defaultPanelConfig,
+  defaultPanelValues,
+} from "@/features/utils/constants";
 import { PanelFilterConfig, panelState } from "@/types";
 export type MapState = {
   panelValues: panelState;
@@ -16,7 +19,7 @@ const mapSlice = createSlice({
   initialState,
   reducers: {
     setFilterValues(state, action: PayloadAction<panelState>) {
-      console.log("Update Filter", state, action.payload);
+      //   console.log("Update Filter", state, action.payload);
       // 合并两次的state
       state.panelValues = { ...state.panelValues, ...action.payload };
     },

@@ -1,8 +1,10 @@
 import mapSlice from "@/features/map/mapSlice";
+import utilsSlice from "@/features/utils/utilsSlice";
 import { configureStore } from "@reduxjs/toolkit";
 const store = configureStore({
   reducer: {
     filter: mapSlice.reducer,
+    utils: utilsSlice.reducer,
   },
 });
 export type RootState = ReturnType<typeof store.getState>;

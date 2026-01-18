@@ -1,10 +1,12 @@
-import { CrimeStatsDict, panelState } from "@/types";
+import { CrimeStatsDict, LegendColors, panelState } from "@/types";
 import * as d3Scale from "d3-scale";
 import {
   interpolateReds,
   interpolateBlues,
   interpolateGreens,
 } from "d3-scale-chromatic";
+import { setPaletteRange, TcolorScale } from "./utilsSlice";
+import { AppDispatch } from "@/app/store";
 type RGBA = { r: number; g: number; b: number; a: number };
 export const defaultStyle = {
   fillColor: "#ccc",
@@ -12,15 +14,15 @@ export const defaultStyle = {
   opacity: 1,
   color: "white",
   dashArray: "3",
-  fillOpacity: 0.7,
+  fillOpacity: 0.9,
 };
 
 type Color255 = [number, number, number, number];
-
 // ✅ overload：可传 1 个参数（用 defaultStyle.fillOpacity），也可传 2 个参数
 export function toRgbaCss(color: string): Color255;
 export function toRgbaCss(color: string, fillOpacity: number): Color255;
 export function toRgbaCss(color: string, fillOpacity?: number): Color255 {
+  // console.log(color);
   const opacity = clamp01(fillOpacity ?? defaultStyle.fillOpacity);
 
   const base = parseColorToRgba(color);
@@ -230,31 +232,56 @@ export const calculateColorScale = (
   data: CrimeStatsDict | null,
   filterValues: panelState,
 ) => {
-  if (!filterValues || !data) return () => "#cbd5e1";
-  let mode = filterValues[2];
-  const key = filterValues[3];
+  if (!filterValues || !data) {
+    return {
+      scale: () => "#cbd5e1",
+      legendColors: { min: "#cbd5e1", max: "#cbd5e1", via: "" },
+    };
+  }
+  let mode = filterValues["mode"];
+  const metric = filterValues["metric"];
 
-  const values = Object.values(data).map((d: any) => d.value);
-  if (values.length === 0) return () => "#cbd5e1";
-
+  const values = Object.values(data).map((d: any) => d.value_n);
+  // console.log("Color Scale", mode, metric, filterValues);
+  if (values.length === 0) {
+    return {
+      scale: () => "#cbd5e1",
+      legendColors: { min: "#cbd5e1", max: "#cbd5e1", via: "" },
+    };
+  }
+  var func: TcolorScale = null;
+  var legendColors: LegendColors = { min: "", max: "", via: "" };
   if (mode === "single") {
     // 动态获取最大值，避免硬编码
     // 正常 Crime Rate 可能是 0.15, Clearance Rate 可能是 0.9, Gun Share 可能是 0.005
     const maxVal = Math.max(...values) || 0.1;
-
     // 不同的key给不同的颜色区间key
     // Give different color ranges for different keys.
-    if (key === "clearance_rate")
-      return d3Scale.scaleSequential(interpolateGreens).domain([0, maxVal]); // 破案率用绿色
-    if (key === "suspects_male_share")
-      return d3Scale.scaleSequential(interpolateBlues).domain([0, maxVal]); // 男性比例用蓝色
-
-    return d3Scale.scaleSequential(interpolateReds).domain([0, maxVal]);
+    if (metric === "clearance_rate")
+      func = d3Scale.scaleSequential(interpolateGreens).domain([0, maxVal]); // 破案率用绿色
+    if (metric === "suspects_male_share")
+      func = d3Scale.scaleSequential(interpolateBlues).domain([0, maxVal]); // 男性比例用蓝色
+    else func = d3Scale.scaleSequential(interpolateReds).domain([0, maxVal]);
+    legendColors = {
+      min: func(0),
+      via: "",
+      max: func(maxVal),
+    };
   } else {
     const maxChange = Math.max(...values.map(Math.abs)) || 0.01;
-    return d3Scale
+
+    func = d3Scale
       .scaleLinear<string>()
       .domain([-maxChange, 0, maxChange])
       .range(["#10b981", "#ffffff", "#ef4444"]);
+    legendColors = {
+      min: func(-maxChange),
+      via: func(0),
+      max: func(maxChange),
+    };
   }
+  return {
+    scale: func,
+    legendColors: legendColors,
+  };
 };

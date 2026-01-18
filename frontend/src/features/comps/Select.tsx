@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 interface selectProps {
     option: any;
     defaultValue: string;
@@ -13,6 +14,22 @@ const Select = (props: selectProps) => {
     let [value, setValue] = useState(defaultValue); // value used for comparison / onSelect
     let [display, setDisplay] = useState(defaultValue); // label used for display / search query when canInput
     let selectRef = useRef<HTMLDivElement>(null);
+    const triggerRef = useRef<HTMLDivElement>(null);
+    const menuRef = useRef<HTMLDivElement>(null);
+    const [menuStyle, setMenuStyle] = useState<CSSProperties>({});
+
+    const updateMenuPosition = () => {
+        const el = triggerRef.current;
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        setMenuStyle({
+            position: 'fixed',
+            left: rect.left,
+            top: rect.bottom + 4,
+            width: rect.width,
+            zIndex: 9999,
+        });
+    };
 
     const filteredOption = canInput
         ? option.filter((item: any) => {
@@ -28,14 +45,28 @@ const Select = (props: selectProps) => {
 
     useEffect(() => {
         const selectCheck = (e: any) => {
-            if (!(selectRef.current as HTMLDivElement).contains(e.target)) {
-                // console.log('select元素不包含点击元素', selectRef.current, e.target);
+            const inSelect = (selectRef.current as HTMLDivElement | null)?.contains(e.target);
+            const inMenu = (menuRef.current as HTMLDivElement | null)?.contains(e.target);
+            if (!inSelect && !inMenu) {
                 setChecked(false);
             }
         };
         document.addEventListener('click', selectCheck);
         return () => document.removeEventListener('click', selectCheck);
     }, []);
+    useLayoutEffect(() => {
+        if (!checked) return;
+        updateMenuPosition();
+
+        const onWin = () => updateMenuPosition();
+        window.addEventListener('resize', onWin);
+        // Use capture to catch scroll from any scroll container
+        window.addEventListener('scroll', onWin, true);
+        return () => {
+            window.removeEventListener('resize', onWin);
+            window.removeEventListener('scroll', onWin, true);
+        };
+    }, [checked, display]);
     useEffect(() => {
         // defaultValue / comparisons are based on value; label is only for display
         const found = option?.find((item: any) => {
@@ -48,6 +79,7 @@ const Select = (props: selectProps) => {
     }, [value, option]);
     // 点击显示下拉菜单
     const checkedItem = (e: any) => {
+        if (e.target.value == value) return;
         // console.log('checkedItem', checked);
 
         // e.stopPropagation();
@@ -59,23 +91,25 @@ const Select = (props: selectProps) => {
     };
     // 点击option触发（不读取 innerText，直接使用传入的 value）
     const checkedOption = (val: string, label?: string) => {
+        if (val == value) return;
         setValue(val);
         setDisplay(label ?? val);
         onSelect && onSelect(val);
         setChecked(false);
-        console.log("chekced Item", val);
+        // console.log("chekced Item", val);
     };
 
     return (
         <>
             <div
-                className="relative inline-flex flex-col min-w-[180px]"
+                className="relative inline-flex flex-col min-w-[180px] shadow-xs rounded-md bg-white/80 border"
                 ref={selectRef}
+                aria-expanded={checked}
             >
-                <div className="w-full">
+                <div className="w-full" ref={triggerRef}>
                     {canInput ? (
                         <div
-                            className="min-h-10 w-full text-sm flex items-center justify-between px-2 py-1 rounded-md bg-white/60  border border-gray-300 shadow-xl hover:bg-white focus-within:ring-2 focus-within:ring-gray-300"
+                            className="min-h-10 w-full text-sm flex items-center justify-between px-2 py-1 rounded-md bg-white/60  border border-gray-300  hover:bg-white"
                             onClick={() => setChecked(true)}
                         >
                             <input
@@ -109,28 +143,35 @@ const Select = (props: selectProps) => {
                             </span>
                         </button>
                     )}
-                    {checked ? (
-                        <div className="absolute left-0 top-full mt-1 w-full rounded-xs bg-white/80 border border-gray-200 shadow-xs overflow-hidden z-50 backdrop-blur-md">
-                            {filteredOption.map((item: any, index: number) => {
-                                const val = typeof item === 'string' ? item : item?.value;
-                                const label = typeof item === 'string' ? item : item?.label;
-                                const isActive = val === value;
-                                return (
-                                    <div
-                                        className={`px-3 py-2 text-sm leading-4 cursor-pointer hover:bg-gray-100 flex items-center justify-between backdrop-blur-md ${isActive ? 'font-medium bg-blue-500/10' : 'bg-white/70'}`}
-                                        key={index}
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            checkedOption(val, label);
-                                        }}
-                                    >
-                                        <span className="truncate block">{label}</span>
-                                        {isActive ? <span className="ml-2">✓</span> : null}
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    ) : null}
+                    {checked
+                        ? createPortal(
+                            <div
+                                ref={menuRef}
+                                style={menuStyle}
+                                className="rounded-xs border border-gray-200 shadow-xs overflow-hidden bg-white/60 backdrop-blur-xl backdrop-saturate-150"
+                            >
+                                {filteredOption.map((item: any, index: number) => {
+                                    const val = typeof item === 'string' ? item : item?.value;
+                                    const label = typeof item === 'string' ? item : item?.label;
+                                    const isActive = val === value;
+                                    return (
+                                        <div
+                                            className={`px-3 py-2 text-sm leading-4 cursor-pointer flex items-center justify-between hover:bg-gray-300/60 ${isActive ? 'font-medium bg-blue-100/50' : 'bg-transparent'}`}
+                                            key={index}
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                checkedOption(val, label);
+                                            }}
+                                        >
+                                            <span className="truncate block">{label}</span>
+                                            {isActive ? <span className="ml-2">✓</span> : null}
+                                        </div>
+                                    );
+                                })}
+                            </div>,
+                            document.body
+                        )
+                        : null}
                 </div>
             </div>
         </>

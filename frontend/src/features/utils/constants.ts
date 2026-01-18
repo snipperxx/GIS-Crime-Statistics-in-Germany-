@@ -15,6 +15,13 @@ export const defaultPanelValues: panelState = {
   year2: "2015",
   crime: "All",
 };
+export const defaultMetrics: Option[] = [
+  { value: "cases_per_100k", label: "Crime Rate (Cases/100k)" },
+  { value: "clearance_rate", label: "Clearance Rate (Aufklärungsquote)" },
+  { value: "suspects_male_share", label: "Male Suspects Share (%)" },
+  { value: "non_german_share", label: "Non-German Suspects Share (%)" },
+  { value: "gun_share", label: "Gun Crime Share (%)" },
+];
 export const defaultPanelConfig: PanelFilterConfig = {
   components: [
     {
@@ -71,13 +78,7 @@ export const defaultPanelConfig: PanelFilterConfig = {
       type: "select",
       name: "View by",
       key: "metric",
-      options: [
-        { value: "cases_per_100k", label: "Crime Rate (Cases/100k)" },
-        { value: "clearance_rate", label: "Clearance Rate (Aufklärungsquote)" },
-        { value: "suspects_male_share", label: "Male Suspects Share (%)" },
-        { value: "non_german_share", label: "Non-German Suspects Share (%)" },
-        { value: "gun_share", label: "Gun Crime Share (%)" },
-      ],
+      options: defaultMetrics,
     },
     {
       id: 8,

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 // import { MapContainer, TileLayer, GeoJSON } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 
@@ -12,14 +12,14 @@ import type { PickingInfo } from '@deck.gl/core';
 import { TileLayer } from '@deck.gl/geo-layers';
 import { BitmapLayer } from '@deck.gl/layers';
 import { useCrime, useGeoData, useStats } from "@/api/mapbox";
-import { calculateColorScale, defaultStyle, toRgbaCss } from "@/utils/ColorUtils";
-import { defaultPanelValues } from "@/utils/constants";
+import { calculateColorScale, defaultStyle, toRgbaCss } from "@/features/utils/ColorUtils";
+import { defaultPanelValues } from "@/features/utils/constants";
 import * as d3Scale from "d3-scale";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { selectFilterConfig, selectFilterValues, selectIsLoading, setFilterValues, setIsLoading } from "@/features/map/mapSlice";
-// We need a skeleton page we the first time we load the geo data....
-// 在第一次加载地理信息的时候我们需要一个骨架屏，不然太慢了。。
-// 怎么弄呢。。。后面再写吧
+import { selectPaletteRange, setPaletteRange } from "../utils/utilsSlice";
+// TODO: We need a skeleton page we the first time we load the geo data....
+// .
 export default function GeoMap() {
   // 分开存储速度快点
   const [stateGeoData, setStateGeoData] = useState<any>(null);
@@ -34,31 +34,28 @@ export default function GeoMap() {
   const filterValues = useAppSelector(selectFilterValues);
   const filterConfig = useAppSelector(selectFilterConfig);
   const isLoading = useAppSelector(selectIsLoading);
+  const paletteRange = useAppDispatch();
   // Color scales
-  const [colorScales, setColorScales] = useState<d3Scale.ScaleSequential<string, never> | null | d3Scale.ScaleLinear<string, string, never> | Function>(null);
+  // const [colorScales, setColorScales] = useState<d3Scale.ScaleSequential<string, never> | null | d3Scale.ScaleLinear<string, string, never> | Function>(null);
   const geoQ = useGeoData();
   const statsQ = useStats(filterValues);
   // Crime codes
-  const crimeQ = useCrime();
-  // Load other data
-  // const isStatsLoading = statsQ.isLoading || statsQ.isFetching;
-  // Load geoData
-  // const isGeoLoading = geoQ.isLoading || geoQ.isFetching;
-  // const isLoading = isStatsLoading || isGeoLoading;
-  // First time open page
+  // const crimeQ = useCrime();
   // 当前层级对应的 geo data（geo 只加载一次，但这里根据 level 选择显示哪个）
   // 若是对比视图的话，我再想想
   const geoData = useMemo(() => {
     // Filter values为空
     if (!filterValues || !filterValues.level) return null;
     return filterValues.level === "state" ? stateGeoData : kreisGeoData;
-  }, [stateGeoData, kreisGeoData]);
+  }, [stateGeoData, kreisGeoData, filterValues?.level]);
 
   // When to set isLoading, include when user change the level,...
   // I think we need to generalize the filter function so that we don't need many parameters here.
+  // Filter value changed
+  // 过滤器值变化了
   useEffect(() => {
     console.log("Is loading...");
-    statsQ.refetch(filterValues);
+    statsQ.refetch();
     dispatch(setIsLoading(true));
     // console.log(filterValues);
   }, [filterValues])
@@ -71,10 +68,12 @@ export default function GeoMap() {
 
 
   // Load data 加载数据
+  // Change filterValue will triger loading status again, and the statsData will changed after filterValue change
+  // So set loading when filterValue changed, and turn off it when statsData changed.
   useEffect(() => {
     if (geoData && statsData)
       dispatch(setIsLoading(false));
-  }, [geoData, statsData])
+  }, [geoData, statsData, dispatch])
 
   useEffect(() => {
     if (statsQ.data) {
@@ -82,16 +81,17 @@ export default function GeoMap() {
     }
   }, [statsQ.data]);
   // Crime codes
-  useEffect(() => {
-    if (crimeQ.data) {
-      console.log("Crime codes loaded.");
-      const options = crimeQ.data.map((d: Option) => ({
-        code: d.value,
-        label: d.label,
-      }));
-      setCrimeCodesData(options);
-    }
-  }, [crimeQ.data]);
+  // Now it been put into frontend.
+  // useEffect(() => {
+  //   if (crimeQ.data) {
+  //     console.log("Crime codes loaded.");
+  //     const options = crimeQ.data.map((d: Option) => ({
+  //       code: d.value,
+  //       label: d.label,
+  //     }));
+  //     setCrimeCodesData(options);
+  //   }
+  // }, [crimeQ.data]);
   // Load geo data at first loading time.
   // 只在首次挂载时候加载地理信息数据
   useEffect(() => {
@@ -101,16 +101,30 @@ export default function GeoMap() {
     }
   }, [geoQ.data]);
   // === Calculate color ranges ===
-  useEffect(() => {
+  const colorScales = useMemo(() => {
     if (!statsData) return;
-    setColorScales(calculateColorScale(statsData, filterValues));
+    // console.log(statsData, "Loading statsData");
+    return calculateColorScale(statsData, filterValues);
     // 过滤器或数据变化时都需要重新计算色阶
   }, [statsData, filterValues]);
+  useEffect(() => {
+    // 调色盘变化时改变legend colors
+    colorScales && dispatch(setPaletteRange(colorScales.legendColors))
+  }, [colorScales])
 
   // === Map settings ==
   // Returns deck.gl color as [r,g,b,a]
   const styleFunction = (feature: Feature<Geometry, PropertiesType>) => {
-    return colorScales && colorScales(Number(feature.properties.id)) || "#cbd5e1";
+    // console.log(typeof colorScales, colorScales);
+    // console.log("sample id", feature.properties.id, colorScales, colorScales(feature.properties.id));
+    if (!colorScales || !statsData || !isLoading) { return "#cbd5e1" }
+    if (typeof colorScales.scale == 'function') {
+      // Be careful that statsData might be empty.
+      return colorScales.scale(Number(statsData[feature.properties.id]?.value_n ?? 0)) || "#cbd5e1";
+    } else {
+      return colorScales;
+    }
+    // return colorScales && colorScales(Number(feature.properties.id)) || "#cbd5e1";
   };
 
   const layers = useMemo(() => {
@@ -129,68 +143,20 @@ export default function GeoMap() {
         // Previous used styleFunction
         getFillColor: (feature: Feature<Geometry, PropertiesType>) => {
           // 复用你原来的 leaflet style 逻辑
+          // console.log(styleFunction(feature), feature, "Style Function")
           const s = toRgbaCss(styleFunction(feature));
           // console.log(cssHslToRgba(s.fillColor, s.fillOpacity))
           return s;
         },
 
+
         updateTriggers: {
           // Recompute colors when data, filters, or scale changes
-          getFillColor: [statsData, filterValues, colorScales],
+          getFillColor: [geoData, statsData, colorScales],
         },
       }),
     ];
   }, [geoData, statsData]);
-  // === 5. 弹窗信息 (Popup) ===
-  // const onEachFeature = (feature: any, layer: L.Layer) => {
-  //   if (!statsData) return;
-
-  //   const regionId = String(feature.properties.id);
-  //   const data = statsData[regionId];
-  //   const regionName = getRegionName(data, feature);
-
-  //   if (data) {
-  //     const density = getDensity(data); // 每1万人
-
-  //     // 计算相对强度 (基于密度)
-  //     const percentage = maxDensity > 0 ? ((density / maxDensity) * 100).toFixed(1) : "0";
-
-  //     // 格式化数字
-  //     const totalCasesStr = data.cases_total ? data.cases_total.toLocaleString() : "N/A";
-  //     // 如果 hz_per_100k 不存在 (比如 State 数据缺失)，则显示 N/A
-  //     const densityStr = (data.hz_per_100k !== undefined) ? density.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "N/A";
-
-  //     layer.bindPopup(`
-  //           <div style="font-family: sans-serif; font-size: 13px; min-width: 200px;">
-  //               <h3 style="margin: 0 0 8px 0; font-weight: bold; font-size: 15px; border-bottom: 1px solid #ccc; padding-bottom: 4px;">
-  //                 ${regionName}
-  //               </h3>
-  //               <div style="margin-bottom: 4px; color: #666; font-size: 11px;">
-  //                 ID: ${regionId}
-  //               </div>
-
-  //               <div style="margin-bottom: 6px; font-size: 14px; color: #d32f2f;">
-  //                 <strong>Cases per 10k: ${densityStr}</strong>
-  //               </div>
-
-  //               <div style="margin-bottom: 4px;">
-  //                 Total Cases: ${totalCasesStr}
-  //               </div>
-
-  //               <div style="margin-bottom: 4px;">
-  //                 Clearance Rate: ${data.clearance_rate}%
-  //               </div>
-
-  //               <div style="margin-top: 8px; font-size: 11px; color: #888; border-top: 1px dashed #eee; padding-top: 4px;">
-  //                 Safety Ranking: Top ${100 - Number(percentage)}% <br/>
-  //                 (Intensity: ${percentage}% of nation's max)
-  //               </div>
-  //           </div>
-  //       `);
-  //   } else {
-  //     layer.bindPopup(`<strong>${feature.properties.name}</strong><br/>No statistics available.`);
-  //   }
-  // };
 
   // 改变Filter
   // To Do
@@ -226,7 +192,24 @@ export default function GeoMap() {
     []
   );
 
-
+  // Tooltip
+  const getTooltip = useCallback((info: PickingInfo) => {
+    // When hover on the invalid area
+    if (!info.object || statsData == null || Object.keys(statsData).length == 0) return null;
+    const feature = info.object as Feature<Geometry, PropertiesType> | null;
+    if (!feature) return null;
+    // console.log(object, typeof object);
+    // Here we can get object like {type: "Feature", geometry: {}, properties: {id: '06535', name: "xxxx"}}
+    const { id, name } = feature?.properties;
+    const stat = statsData?.[id];
+    return {
+      html: `<h2>Message:</h2> <div>${'Test'}</div>`,
+      style: {
+        backgroundColor: '#f00',
+        fontSize: '0.8em'
+      }
+    };
+  }, [statsData, geoData]);
   return (
     <div className="relative w-full h-screen">
       <div className="absolute top-4 left-4 z-[1000]">
@@ -236,23 +219,6 @@ export default function GeoMap() {
           values={filterValues}
           onValueChange={changeFilter}
         />
-
-        {/* 动态图例 (Legend) - 显示 Per 10k */}
-        {/*statsData && maxDensity > 0 && (
-          <div className="mt-2 bg-white/95 p-3 rounded shadow backdrop-blur-sm text-xs border border-slate-200">
-            <div className="font-bold mb-1.5 text-slate-700">Crime Density (per 10k)</div>
-            <div className="flex items-center justify-between mb-1 text-[10px] text-slate-500 font-mono">
-              <span>Low (0)</span>
-              <span>High ({maxDensity.toFixed(1)})</span>
-            </div>
-            <div
-              className="h-3 w-full rounded shadow-inner"
-              style={{
-                background: "linear-gradient(to right, hsl(120,100%,45%), hsl(60,100%,45%), hsl(0,100%,45%))"
-              }}
-            ></div>
-          </div>
-        )*/}
       </div>
 
       {isLoading && (
@@ -261,35 +227,6 @@ export default function GeoMap() {
           <span className="font-medium text-slate-700">Loading Datasets...</span>
         </div>
       )}
-
-      {/* <MapContainer
-        center={[51.1657, 10.4515]}
-        zoom={6}
-        className="w-full h-full z-0"
-      >
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
-          url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
-        />
-
-        {geoData && statsData && (
-          <GeoJSON
-            key={level}
-            data={geoData}
-            style={styleFunction}
-            onEachFeature={onEachFeature}
-            eventHandlers={{
-              add: () => {
-                requestAnimationFrame(() => {
-                  console.log("next frame after add (paint should have happened)");
-                  setIsLoading(false);
-                });
-              }
-            }}
-
-          />
-        )}
-      </MapContainer> */}
       {/* try this, deck.gl */}
       <DeckGL
         initialViewState={{
@@ -299,6 +236,7 @@ export default function GeoMap() {
         }}
         controller={{ dragRotate: false, touchRotate: false }}
         layers={[basemap, ...layers]}
+        getTooltip={getTooltip}
       />
     </div>
   );

@@ -282,6 +282,15 @@ class MapDataRequest(BaseModel):
     crime: str = "------"
     metric: str = "cases_per_100k"
 
+def metric_scale_factor(metric: str) -> int:
+    """Return the scale factor used to normalize values for the frontend color scale.
+
+    - cases_per_100k: divide by 100000 (per-100k -> per-person fraction)
+    - other percentage metrics: divide by 100 (0-100 -> 0-1)
+    """
+    return 100000 if metric == "cases_per_100k" else 100
+
+
 
 @app.post("/api/map-data")
 def post_map_data(body: MapDataRequest):
@@ -304,16 +313,15 @@ def post_map_data(body: MapDataRequest):
 
     # 2. metric -> SQL expression
     val_expr = metric_to_val_expr(metric)
-    print("FUCKED")
-    print(val_expr)
-    print(table_name)
-    print(id_col)
+    # 数值标准化
+    scale = metric_scale_factor(metric)
     # 3. 构建 SQL
     if mode == "single":
         sql = text(f"""
             SELECT
                 {id_col} as id,
                 COALESCE({val_expr}, 0) as value,
+                (CAST(COALESCE({val_expr}, 0) AS FLOAT) / {scale}) as value_n,
                 cases_total,
                 clearance_rate
             FROM {table_name}
@@ -334,6 +342,9 @@ def post_map_data(body: MapDataRequest):
                 (COALESCE({v1}, 0) - COALESCE({v2}, 0)) as value,
                 {v1} as value_current,
                 {v2} as value_prev,
+                ((CAST(COALESCE({v1}, 0) AS FLOAT) - CAST(COALESCE({v2}, 0) AS FLOAT)) / {scale}) as value_n,
+                (CAST(COALESCE({v1}, 0) AS FLOAT) / {scale}) as value_current_n,
+                (CAST(COALESCE({v2}, 0) AS FLOAT) / {scale}) as value_prev_n,
                 t1.cases_total,
                 t1.clearance_rate
             FROM {table_name} t1

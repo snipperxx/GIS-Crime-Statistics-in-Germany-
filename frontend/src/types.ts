@@ -14,6 +14,8 @@ export interface CrimeStats {
 
   // 核心数值：在单年模式下是犯罪率，在对比模式下是差值
   value: number;
+  // 缩放过的数据
+  value_n: number;
 
   // 额外信息 (用于 Tooltip)
   cases_total?: number; // 案件总数
@@ -23,6 +25,9 @@ export interface CrimeStats {
   kreis_name?: string; // 区名
   value_current?: number; // 今年数值 (对比模式用)
   value_prev?: number; // 去年数值 (对比模式用)
+  value_current_n?: number;
+  value_prev_n?: number;
+  //
 }
 
 export type CrimeStatsDict = Record<string, CrimeStats>;
@@ -105,6 +110,7 @@ export type panelState = Record<string, PanelValue>;
 export interface ControlPanelProps {
   config: PanelFilterConfig; // 父传：组件结构、options、buttons
   values: panelState; // 父传：当前选择结果（状态）
+  // 貌似用不上啊
   onValueChange: (nextValue: panelState) => void; // 子回：id + value
 }
 export function evalVisible(
@@ -141,7 +147,10 @@ export type PropertiesType = {
 };
 // change to tree
 export interface CrimeTreeNode {
-  code: string;
+  value: string;
   label: string;
   children?: CrimeTreeNode[];
 }
+
+// Legend settings
+export type LegendColors = { min: string; max: string; via: string };
