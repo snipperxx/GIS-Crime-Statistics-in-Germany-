@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 // import { MapContainer, TileLayer, GeoJSON } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 
@@ -17,7 +17,8 @@ import { defaultPanelValues } from "@/features/utils/constants";
 import * as d3Scale from "d3-scale";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { selectFilterConfig, selectFilterValues, selectIsLoading, setFilterValues, setIsLoading } from "@/features/map/mapSlice";
-import { selectPaletteRange, setPaletteRange } from "../utils/utilsSlice";
+import { selectPaletteRange, selectToolTipTemplate, setPaletteRange } from "../utils/utilsSlice";
+import { substituteParams } from "../utils/utils";
 // TODO: We need a skeleton page we the first time we load the geo data....
 // .
 export default function GeoMap() {
@@ -34,7 +35,14 @@ export default function GeoMap() {
   const filterValues = useAppSelector(selectFilterValues);
   const filterConfig = useAppSelector(selectFilterConfig);
   const isLoading = useAppSelector(selectIsLoading);
-  const paletteRange = useAppDispatch();
+  const toolTipTemplate = useAppSelector(selectToolTipTemplate);
+  // We need to read it frequently, so I use the useRef here instead of use AppSelector directly.
+  const toolTipTemplateRef = useRef(toolTipTemplate);
+  // And use Effect to control update
+  useEffect(() => {
+    toolTipTemplateRef.current = toolTipTemplate;
+    // console.log(toolTipTemplate);
+  }, [toolTipTemplate]);
   // Color scales
   // const [colorScales, setColorScales] = useState<d3Scale.ScaleSequential<string, never> | null | d3Scale.ScaleLinear<string, string, never> | Function>(null);
   const geoQ = useGeoData();
@@ -128,6 +136,7 @@ export default function GeoMap() {
   };
 
   const layers = useMemo(() => {
+    console.log("重新渲染");
     if (!geoData) return [];
     return [
       new GeoJsonLayer({
@@ -191,7 +200,6 @@ export default function GeoMap() {
       }),
     []
   );
-
   // Tooltip
   const getTooltip = useCallback((info: PickingInfo) => {
     // When hover on the invalid area
@@ -202,12 +210,19 @@ export default function GeoMap() {
     // Here we can get object like {type: "Feature", geometry: {}, properties: {id: '06535', name: "xxxx"}}
     const { id, name } = feature?.properties;
     const stat = statsData?.[id];
+    // filterValues["metric"]
+    const { mode, metric } = filterValues;
+    let mode_template: { [key: string]: string } = {};
+    mode_template = mode == "single" ? toolTipTemplateRef.current.single : toolTipTemplateRef.current.compare;
+    // Find it corresponding metric template exists
+    const template = mode_template[String(metric)] ?? mode_template.default ?? '';
+    // console.log(stat);
+    // We use the customized toolTipTemplate here, we have the default template in the constants.ts
+    // We need to substitute the params here...
+    console.log("stat", stat);
+    const html_template = substituteParams(template, { ...stat, name: name });
     return {
-      html: `<h2>Message:</h2> <div>${'Test'}</div>`,
-      style: {
-        backgroundColor: '#f00',
-        fontSize: '0.8em'
-      }
+      html: html_template
     };
   }, [statsData, geoData]);
   return (

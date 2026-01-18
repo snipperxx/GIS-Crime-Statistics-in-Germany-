@@ -117,3 +117,9 @@ export const defaultPanelConfig: PanelFilterConfig = {
     },
   ],
 };
+
+// Tooltip template default
+export const defaultTooltipTemplate = {
+  single: { default: "" },
+  compare: { default: "" },
+};

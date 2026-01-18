@@ -154,3 +154,10 @@ export interface CrimeTreeNode {
 
 // Legend settings
 export type LegendColors = { min: string; max: string; via: string };
+// Tooltip template
+// Because single and compare mode are not uniformed, so we need to define it for both modes.
+// And we need a fallback default for didn't set metrics.
+export type toolTipTemplateType = {
+  single: { default: string; [key: string]: string };
+  compare: { default: string; [key: string]: string };
+};
