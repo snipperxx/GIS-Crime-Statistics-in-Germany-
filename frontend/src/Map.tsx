@@ -30,7 +30,7 @@ export default function Map() {
   // 1. 初始化 (保持不变)
   useEffect(() => {
     axios.get("/api/crimes").then(res => {
-      setCrimeOptions(res.data.map((item: any) => ({ code: item.crime_code, label: item.crime_label_de })));
+      setCrimeOptions(res.data.map((item: any) => ({ code: item.crime_code, label: item.crime_label })));
     });
   }, []);
 
@@ -175,7 +175,8 @@ export default function Map() {
 
   return (
     <div className="relative h-screen w-full overflow-hidden">
-      <div className="absolute top-4 left-4 z-[1000] flex flex-col gap-4">
+
+      <div className="absolute top-4 left-4 z-[1000]">
         <ControlPanel
           level={level} setLevel={setLevel}
           mode={mode} setMode={setMode}
@@ -186,7 +187,9 @@ export default function Map() {
           crimeOptions={crimeOptions}
           isLoading={isLoading}
         />
-        {/* Legend (简单的图例) */}
+        {/*    change red process bar to left bottom*/}
+      </div>
+      <div className="absolute bottom-4 left-4 z-[1000]">
         <div className="rounded-xl bg-white/90 p-3 shadow-lg backdrop-blur text-xs border border-slate-200">
           <div className="mb-1 font-bold">{metric}</div>
           <div className="h-2 w-full rounded-full bg-gradient-to-r from-white to-red-500"></div>

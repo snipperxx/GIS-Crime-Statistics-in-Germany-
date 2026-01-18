@@ -1,0 +1,274 @@
+[
+  {
+    "crime_code": "------",
+    "crime_label_de": "Straftaten insgesamt"
+  },
+  {
+    "crime_code": "****00",
+    "crime_label_de": "Diebstahl insgesamt und zwar:"
+  },
+  {
+    "crime_code": "***100",
+    "crime_label_de": "Diebstahl insgesamt von Kraftwagen einschl. unbefugte Ingebrauchnahme"
+  },
+  {
+    "crime_code": "111000",
+    "crime_label_de": "Vergewaltigung und sexuelle Nötigung/Übergriffe §§ 177 Abs. 1, 2, 3, 4, 6, 7, 8 und 9, 178 StGB"
+  },
+  {
+    "crime_code": "111000",
+    "crime_label_de": "Vergewaltigung, sexuelle Nötigung und sexueller Übergriff im besonders schweren Fall einschl. mit Todesfolge §§ 177, 178 StGB"
+  },
+  {
+    "crime_code": "111000",
+    "crime_label_de": "Vergewaltigung und sexuelle Nötigung §§ 177 Abs. 2, 3 und 4, 178 StGB"
+  },
+  {
+    "crime_code": "***200",
+    "crime_label_de": "Diebstahl insgesamt von Mopeds und Krafträdern einschl. unbefugte Ingebrauchnahme"
+  },
+  {
+    "crime_code": "210000",
+    "crime_label_de": "Raub, räuberische Erpressung und räuberischer Angriff auf Kraftfahrer §§ 249-252, 255, 316a StGB"
+  },
+  {
+    "crime_code": "211000",
+    "crime_label_de": "Raub, räuberische Erpressung auf/gegen Geldinstitute, Postfilialen und -agenturen"
+  },
+  {
+    "crime_code": "212000",
+    "crime_label_de": "Raub, räuberische Erpressung auf/gegen sonstige Zahlstellen und Geschäfte"
+  },
+  {
+    "crime_code": "212000",
+    "crime_label_de": "Raub, räuberische Erpressung auf/gegen sonstige Kassenräume und Geschäfte "
+  },
+  {
+    "crime_code": "212000",
+    "crime_label_de": "Raub, räuberische Erpressung auf/gegen sonstige Kassenräume und Geschäfte"
+  },
+  {
+    "crime_code": "216000",
+    "crime_label_de": "Handtaschenraub"
+  },
+  {
+    "crime_code": "217000",
+    "crime_label_de": "Sonstige Raubüberfälle auf Straßen, Wegen oder Plätzen"
+  },
+  {
+    "crime_code": "219000",
+    "crime_label_de": "Raubüberfälle in Wohnungen"
+  },
+  {
+    "crime_code": "222000",
+    "crime_label_de": "Gefährliche und schwere Körperverletzung, Verstümmelung weiblicher Genitalien §§ 224, 226, 226a, 231 StGB"
+  },
+  {
+    "crime_code": "222000",
+    "crime_label_de": "Gefährliche und schwere Körperverletzung, Verstümmelung weiblicher Genitalien §§ 224, 226, 226a, 231 StGB "
+  },
+  {
+    "crime_code": "224000",
+    "crime_label_de": "Vorsätzliche einfache Körperverletzung § 223 StGB"
+  },
+  {
+    "crime_code": "*26*00",
+    "crime_label_de": "Ladendiebstahl insgesamt"
+  },
+  {
+    "crime_code": "***300",
+    "crime_label_de": "Diebstahl insgesamt von Fahrrädern einschl. unbefugte Ingebrauchnahme"
+  },
+  {
+    "crime_code": "3***00",
+    "crime_label_de": "Diebstahl ohne erschwerende Umstände §§ 242, 247, 248a-c StGB und zwar:"
+  },
+  {
+    "crime_code": "326*00",
+    "crime_label_de": "Einfacher Ladendiebstahl"
+  },
+  {
+    "crime_code": "4***00",
+    "crime_label_de": "Diebstahl unter erschwerenden Umständen §§ 243-244a StGB und zwar:"
+  },
+  {
+    "crime_code": "435*00",
+    "crime_label_de": "Wohnungseinbruchdiebstahl §§ 244 Abs. 1 Nr. 3 und Abs. 4, 244a StGB"
+  },
+  {
+    "crime_code": "435*00",
+    "crime_label_de": "Wohnungseinbruchdiebstahl § 244 Abs. 1 Nr. 3 StGB darunter:"
+  },
+  {
+    "crime_code": "435*00",
+    "crime_label_de": "Wohnungseinbruchdiebstahl §§ 244 Abs. 1 Nr. 3 und Abs. 4,  244a StGB"
+  },
+  {
+    "crime_code": "435*00",
+    "crime_label_de": "Wohnungseinbruchdiebstahl § 244 Abs. 1 Nr. 3, § 244a StGB"
+  },
+  {
+    "crime_code": "435*00",
+    "crime_label_de": "Wohnungseinbruchdiebstahl §§ 244 Abs. 1 Nr. 3, 244a StGB"
+  },
+  {
+    "crime_code": "436*00",
+    "crime_label_de": "Tageswohnungseinbruch"
+  },
+  {
+    "crime_code": "436*00",
+    "crime_label_de": "Tageswohnungseinbruchdiebstahl §§ 244 Abs. 1 Nr. 3, 244a StGB"
+  },
+  {
+    "crime_code": "436*00",
+    "crime_label_de": "Tageswohnungseinbruchdiebstahl § 244 Abs. 1 Nr. 3, § 244a StGB"
+  },
+  {
+    "crime_code": "436*00",
+    "crime_label_de": "Tageswohnungseinbruchdiebstahl §§ 244 Abs. 1 Nr. 3 und Abs. 4, 244a StGB"
+  },
+  {
+    "crime_code": "*50*00",
+    "crime_label_de": "Diebstahl insgesamt an/aus Kraftfahrzeugen"
+  },
+  {
+    "crime_code": "510000",
+    "crime_label_de": "Betrug §§ 263, 263a, 264, 264a, 265, 265a, 265b StGB"
+  },
+  {
+    "crime_code": "510000",
+    "crime_label_de": "Betrug §§ 263, 263a, 264, 264a, 265, 265a-e StGB "
+  },
+  {
+    "crime_code": "510000",
+    "crime_label_de": "Betrug §§ 263, 263a, 264, 264a, 265, 265a-e StGB"
+  },
+  {
+    "crime_code": "515000",
+    "crime_label_de": "Erschleichen von Leistungen § 265a StGB"
+  },
+  {
+    "crime_code": "515001",
+    "crime_label_de": "Beförderungserschleichung"
+  },
+  {
+    "crime_code": "530000",
+    "crime_label_de": "Unterschlagung §§ 246, 247, 248a StGB "
+  },
+  {
+    "crime_code": "530000",
+    "crime_label_de": "Unterschlagung §§ 246, 247, 248a StGB"
+  },
+  {
+    "crime_code": "540000",
+    "crime_label_de": "Urkundenfälschung §§ 267-271, 273-279, 281 StGB"
+  },
+  {
+    "crime_code": "540000",
+    "crime_label_de": "Urkundenfälschung §§ 267-271, 273-279, 281 StGB "
+  },
+  {
+    "crime_code": "621020",
+    "crime_label_de": "Widerstand gegen Vollstreckungsbeamte"
+  },
+  {
+    "crime_code": "621021",
+    "crime_label_de": "Widerstand gegen Polizeivollzugsbeamte"
+  },
+  {
+    "crime_code": "621100",
+    "crime_label_de": "Widerstand gegen und tätlicher Angriff auf Vollstreckungsbeamte und gleichstehende Personen §§ 113-115 StGB"
+  },
+  {
+    "crime_code": "621110",
+    "crime_label_de": "Widerstand gegen Vollstreckungsbeamte und gleichstehende Personen §§ 113, 115 StGB"
+  },
+  {
+    "crime_code": "621120",
+    "crime_label_de": "Tätlicher Angriff auf Vollstreckungsbeamte und gleichstehende Personen §§ 114, 115 StGB"
+  },
+  {
+    "crime_code": "630000",
+    "crime_label_de": "Begünstigung, Strafvereitelung (ohne Strafvereitelung im Amt), Hehlerei und Geldwäsche §§ 257, 258, 259-261 StGB"
+  },
+  {
+    "crime_code": "640000",
+    "crime_label_de": "Brandstiftung und Herbeiführen einer Brandgefahr §§ 306-306d, 306f StGB"
+  },
+  {
+    "crime_code": "674000",
+    "crime_label_de": "Sachbeschädigung §§ 303-305a StGB"
+  },
+  {
+    "crime_code": "725000",
+    "crime_label_de": "Straftaten gegen das Aufenthalts-, das Asyl- und das Freizügigkeitsgesetz/EU"
+  },
+  {
+    "crime_code": "725000",
+    "crime_label_de": "Straftaten gegen das Aufenthalts-, das Asylverfahrens- und das Freizügigkeitsgesetz/EU"
+  },
+  {
+    "crime_code": "730000",
+    "crime_label_de": "Rauschgiftdelikte (soweit nicht bereits mit anderer Schlüsselzahl erfasst) "
+  },
+  {
+    "crime_code": "730000",
+    "crime_label_de": "Rauschgiftdelikte (soweit nicht bereits mit anderer Schlüsselzahl erfasst)"
+  },
+  {
+    "crime_code": "890000",
+    "crime_label_de": "Straftaten insgesamt, jedoch ohne Verstöße gegen das Aufenthalts-, das Asyl- und das Freizügigkeitsgesetz/EU (Schlüssel 725000)"
+  },
+  {
+    "crime_code": "890000",
+    "crime_label_de": "Straftaten insgesamt, jedoch ohne Verstöße gegen das Aufenthalts-, das Asylverfahrens- und das Freizügigkeitsgesetz/EU (Schlüssel 725000)"
+  },
+  {
+    "crime_code": "892000",
+    "crime_label_de": "Gewaltkriminalität"
+  },
+  {
+    "crime_code": "892500",
+    "crime_label_de": "Mord und Totschlag"
+  },
+  {
+    "crime_code": "892500",
+    "crime_label_de": "Mord, Totschlag und Tötung auf Verlangen"
+  },
+  {
+    "crime_code": "897000",
+    "crime_label_de": "Computerkriminalität"
+  },
+  {
+    "crime_code": "897000",
+    "crime_label_de": "Cybercrime"
+  },
+  {
+    "crime_code": "899000",
+    "crime_label_de": "Straßenkriminalität"
+  },
+  {
+    "crime_code": "899500",
+    "crime_label_de": "Sachbeschädigung durch Graffiti insgesamt"
+  },
+  {
+    "crime_code": "*90*00",
+    "crime_label_de": "Taschendiebstahl insgesamt"
+  },
+  {
+    "crime_code": "972500",
+    "crime_label_de": "Unerlaubt eingereiste/aufhältige Personen (SZ: 725100, 725700)"
+  },
+  {
+    "crime_code": "980100",
+    "crime_label_de": "IuK-Kriminalität im engeren Sinne"
+  },
+  {
+    "crime_code": "980100",
+    "crime_label_de": "IuK-Kriminalität im engeren Sinne (SZ: 517500, 517900, 543000, 674200, 678000)"
+  },
+  {
+    "crime_code": "980100",
+    "crime_label_de": "Cybercrime im engeren Sinne"
+  }
+]

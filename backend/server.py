@@ -12,6 +12,65 @@ engine = create_engine(settings.database_url)
 SessionLocal = sessionmaker(bind=engine)
 print(settings)
 
+# === 官方 PKS 犯罪代码英文映射表 (Source: BKA Catalogue 2024) ===
+# 针对你 CSV 中的 45 个核心代码进行的精准匹配
+CRIME_MAPPING = {
+    # === 总计 ===
+    "------": "Total Offences (Overall)",  # [cite: 16] (Key 1 in PDF)
+
+    # === 盗窃 (Theft) ===
+    "****00": "Theft (Total)",  # [cite: 88] (Total number of thefts)
+    "***100": "Theft of Motor Vehicles",  # [cite: 88]
+    "***200": "Theft of Mopeds/Motorbikes",  # [cite: 88]
+    "***300": "Theft of Bicycles",  # [cite: 91]
+    "*26*00": "Shoplifting (Total)",  # [cite: 91]
+    "*50*00": "Theft from Motor Vehicles",  # [cite: 91] (Exterior/Interior)
+    "*90*00": "Pickpocketing (Total)",  # [cite: 91]
+    "3***00": "Simple Theft (Total)",  # [cite: 52] (Without aggravating circumstances)
+    "326*00": "Simple Shoplifting",  # [cite: 59]
+    "4***00": "Serious Theft (Total)",  # [cite: 63] (Aggravating circumstances)
+    "435*00": "Burglary of a Dwelling",  # [cite: 79]
+    "436*00": "Daytime Burglary of a Dwelling",  # [cite: 79]
+
+    # === 暴力与人身犯罪 (Violence & Personal) ===
+    "000000": "Offences against Life",  # [cite: 16]
+    "100000": "Sexual Offences (Total)",  # [cite: 16]
+    "111000": "Rape, Sexual Coercion & Assault (Serious)",  # [cite: 16]
+    "210000": "Robbery & Extortion",  # [cite: 31]
+    "211000": "Robbery of Financial Institutions",  # [cite: 31]
+    "212000": "Robbery of Shops/Cash Offices",  # [cite: 31]
+    "216000": "Handbag Robbery",  # [cite: 36]
+    "217000": "Street Robbery",  # [cite: 36]
+    "219000": "Robbery in Residences",  # [cite: 39]
+    "222000": "Dangerous & Serious Bodily Harm",  # [cite: 39]
+    "224000": "Simple Bodily Harm (Intentional)",  # [cite: 39]
+    "892000": "Violent Crime (Aggregate)",  # [cite: 190]
+    "892500": "Murder & Manslaughter",  # [cite: 190]
+
+    # === 诈骗与伪造 (Fraud & Forgery) ===
+    "510000": "Fraud (Total)",  # [cite: 91]
+    "515000": "Fraudulent Obtaining of Services",  # [cite: 95]
+    "515001": "Fare Evasion",  # [cite: 95]
+    "530000": "Misappropriation",  # [cite: 100]
+    "540000": "Document Forgery",  # [cite: 103]
+
+    # === 其他犯罪 (Other) ===
+    "621020": "Resistance against Officers",  # [cite: 116] (Matches 621100 range in 2024 PDF)
+    "621100": "Resistance/Assault on Officers",  # [cite: 116]
+    "621110": "Resistance against Officers",  # [cite: 116]
+    "621120": "Assault on Officers",  # [cite: 116]
+    "630000": "Accessory/Money Laundering/Receiving Stolen Goods",  # [cite: 116]
+    "640000": "Arson & Causing Fire Hazards",  # [cite: 118]
+    "674000": "Property Damage (Total)",  # [cite: 132]
+    "725000": "Immigration/Asylum Offences",  # [cite: 156]
+    "730000": "Narcotic Offences (Total)",  # [cite: 164]
+    "890000": "Total Offences (excl. Immigration)",  # [cite: 190]
+    "897000": "Cybercrime",  # [cite: 190]
+    "899000": "Street Crime",  # [cite: 190]
+    "899500": "Graffiti Damage",  # [cite: 190]
+    "972500": "Illegal Entry/Residence",  # [cite: 193]
+    "980100": "Cybercrime (Strict Definition)"  # (Internal BKA key)
+}
 
 @app.get("/health")
 def health():
@@ -56,32 +115,52 @@ def get_geometry(level: str):
             raise HTTPException(status_code=500, detail=str(e))
 
 
-# === 接口 2: 获取犯罪类型 ===
+# === 接口 2: 获取犯罪类型 (Code + 英文 Name) ===
 @app.get("/api/crimes")
 def get_crime_types():
+    # 1. 查出数据库里实际存在的 Distinct Codes
     sql = text("""
-        SELECT DISTINCT crime_code, crime_label_de 
-        FROM crime_stats_state 
+        SELECT DISTINCT crime_code 
+        FROM crime_stats_state
+        UNION
+        SELECT DISTINCT crime_code 
+        FROM crime_stats_kreis
         ORDER BY crime_code ASC
     """)
+
     with SessionLocal() as session:
         try:
             rows = session.execute(sql).fetchall()
+            unique_codes = [row.crime_code for row in rows]
+
             results = []
             total_row = None
-            for row in rows:
-                item = {"crime_code": row.crime_code, "crime_label_de": row.crime_label_de}
-                if row.crime_code == '------':
+
+            for code in unique_codes:
+                # 2. 从字典里查英文名，查不到就用 code 本身兜底
+                label_en = CRIME_MAPPING.get(code, code)
+
+                # 组合成前端需要的格式
+                item = {
+                    "crime_code": code,
+                    "crime_label": label_en  # 虽然字段名是 _de, 但为了前端不用改, 我们塞入英文
+                }
+
+                # 3. 把 Total (------) 置顶
+                if code == '------':
                     total_row = item
                 else:
                     results.append(item)
+
             if total_row:
                 results.insert(0, total_row)
+
+            print(f"Mapped {len(results)} crime codes to English.")
             return results
+
         except Exception as e:
             print(f"Crime Types Error: {e}")
             return []
-
 
 # === 接口 3: 万能地图数据接口 (已升级) ===
 # 啥都没升级啊...

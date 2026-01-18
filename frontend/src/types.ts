@@ -139,3 +139,9 @@ export type PropertiesType = {
   name: string;
   // color: string;
 };
+// change to tree
+export interface CrimeTreeNode {
+  code: string;
+  label: string;
+  children?: CrimeTreeNode[];
+}
