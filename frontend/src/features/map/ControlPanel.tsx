@@ -5,6 +5,7 @@ import clsx from "clsx";
 import Select from "../comps/Select";
 import { defaultMetrics } from "../utils/constants";
 import { selectPaletteRange } from "../utils/utilsSlice";
+import SideBySideControl from "./SideBySideControl";
 // interface ControlPanelProps {
 //   // 状态值
 //   level: AggregationLevel;
@@ -121,6 +122,8 @@ const ControlPanel = ({ config, onValueChange, values, isLoading }: ControlPanel
           })}
 
         </div>
+        {/* Side by Side Control */}
+        <SideBySideControl />
       </div>
       {values.metric && (
         <div className="rounded-xs bg-white/10 group-hover:bg-white/90 transition-all duration-200 px-5 py-3 shadow-sm text-xs border-white/30 border  backdrop-blur-sm [.panel:has([aria-expanded='true'])+&]:bg-white/90">

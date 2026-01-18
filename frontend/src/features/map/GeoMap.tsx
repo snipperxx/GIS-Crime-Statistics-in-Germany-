@@ -1,132 +1,116 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-// import { MapContainer, TileLayer, GeoJSON } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 
 import ControlPanel from "./ControlPanel";
-import { AggregationLevel, CrimeStatsDict, CrimeStats, Option, PanelFilterConfig, panelState, PropertiesType } from "../../types";
-import L from "leaflet";
+import { CrimeStatsDict, panelState, PropertiesType } from "../../types";
 import DeckGL from '@deck.gl/react';
 import { GeoJsonLayer } from '@deck.gl/layers';
 import type { Feature, Geometry } from 'geojson';
-import type { PickingInfo } from '@deck.gl/core';
+import type { PickingInfo, MapViewState } from '@deck.gl/core';
 import { TileLayer } from '@deck.gl/geo-layers';
 import { BitmapLayer } from '@deck.gl/layers';
-import { useCrime, useGeoData, useStats } from "@/api/mapbox";
-import { calculateColorScale, defaultStyle, toRgbaCss } from "@/features/utils/ColorUtils";
-import { defaultPanelValues } from "@/features/utils/constants";
-import * as d3Scale from "d3-scale";
+import { useGeoData, useStats } from "@/api/mapbox";
+import { calculateColorScale, toRgbaCss } from "@/features/utils/ColorUtils";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
-import { selectFilterConfig, selectFilterValues, selectIsLoading, setFilterValues, setIsLoading } from "@/features/map/mapSlice";
-import { selectPaletteRange, setPaletteRange } from "../utils/utilsSlice";
-// TODO: We need a skeleton page we the first time we load the geo data....
-// .
+import {
+  selectFilterConfig,
+  selectFilterValues,
+  selectIsLoading,
+  setFilterValues,
+  setIsLoading,
+  selectSideBySideEnabled,
+  selectSideBySideCount,
+  selectSideBySideYears,
+  selectViewState,
+  selectSyncMaps,
+  setViewState,
+} from "@/features/map/mapSlice";
+import { setPaletteRange } from "../utils/utilsSlice";
+import MapPanel from "./MapPanel";
+import TimelinePanel from "./TimelinePanel";
+import SideBySideControlPanel from "./SideBySideControlPanel";
+
 export default function GeoMap() {
-  // 分开存储速度快点
+  // Geo data storage
   const [stateGeoData, setStateGeoData] = useState<any>(null);
   const [kreisGeoData, setKreisGeoData] = useState<any>(null);
   const [statsData, setStatsData] = useState<CrimeStatsDict | null>(null);
-  // Crime codes
-  const [crimeCodesData, setCrimeCodesData] = useState<Option[]>([]);
 
-
-  // react dux
+  // Redux state
   const dispatch = useAppDispatch();
   const filterValues = useAppSelector(selectFilterValues);
   const filterConfig = useAppSelector(selectFilterConfig);
   const isLoading = useAppSelector(selectIsLoading);
-  const paletteRange = useAppDispatch();
-  // Color scales
-  // const [colorScales, setColorScales] = useState<d3Scale.ScaleSequential<string, never> | null | d3Scale.ScaleLinear<string, string, never> | Function>(null);
+
+  // Side-by-side state
+  const sideBySideEnabled = useAppSelector(selectSideBySideEnabled);
+  const sideBySideCount = useAppSelector(selectSideBySideCount);
+  const sideBySideYears = useAppSelector(selectSideBySideYears);
+
+  // View sync state
+  const viewState = useAppSelector(selectViewState);
+  const syncMaps = useAppSelector(selectSyncMaps);
+
+  // Queries
   const geoQ = useGeoData();
   const statsQ = useStats(filterValues);
-  // Crime codes
-  // const crimeQ = useCrime();
-  // 当前层级对应的 geo data（geo 只加载一次，但这里根据 level 选择显示哪个）
-  // 若是对比视图的话，我再想想
+
+  // Current geo data based on level
   const geoData = useMemo(() => {
-    // Filter values为空
     if (!filterValues || !filterValues.level) return null;
     return filterValues.level === "state" ? stateGeoData : kreisGeoData;
   }, [stateGeoData, kreisGeoData, filterValues?.level]);
 
-  // When to set isLoading, include when user change the level,...
-  // I think we need to generalize the filter function so that we don't need many parameters here.
-  // Filter value changed
-  // 过滤器值变化了
-  useEffect(() => {
-    console.log("Is loading...");
-    statsQ.refetch();
-    dispatch(setIsLoading(true));
-    // console.log(filterValues);
-  }, [filterValues])
-  // 统一的错误管理
-  // Uniform error management.
-  // Use it later.
-  const showError = (err: string, other: any) => {
-    console.log(err, other);
-  }
-
-
-  // Load data 加载数据
-  // Change filterValue will triger loading status again, and the statsData will changed after filterValue change
-  // So set loading when filterValue changed, and turn off it when statsData changed.
-  useEffect(() => {
-    if (geoData && statsData)
-      dispatch(setIsLoading(false));
-  }, [geoData, statsData, dispatch])
-
-  useEffect(() => {
-    if (statsQ.data) {
-      setStatsData(statsQ.data);
-    }
-  }, [statsQ.data]);
-  // Crime codes
-  // Now it been put into frontend.
-  // useEffect(() => {
-  //   if (crimeQ.data) {
-  //     console.log("Crime codes loaded.");
-  //     const options = crimeQ.data.map((d: Option) => ({
-  //       code: d.value,
-  //       label: d.label,
-  //     }));
-  //     setCrimeCodesData(options);
-  //   }
-  // }, [crimeQ.data]);
-  // Load geo data at first loading time.
-  // 只在首次挂载时候加载地理信息数据
+  // Load geo data
   useEffect(() => {
     if (geoQ.data) {
       setStateGeoData(geoQ.data.geoStateRes);
       setKreisGeoData(geoQ.data.geoKreisRes);
     }
   }, [geoQ.data]);
-  // === Calculate color ranges ===
-  const colorScales = useMemo(() => {
-    if (!statsData) return;
-    // console.log(statsData, "Loading statsData");
-    return calculateColorScale(statsData, filterValues);
-    // 过滤器或数据变化时都需要重新计算色阶
-  }, [statsData, filterValues]);
+
+  // Refetch stats when filter changes
   useEffect(() => {
-    // 调色盘变化时改变legend colors
-    colorScales && dispatch(setPaletteRange(colorScales.legendColors))
-  }, [colorScales])
+    statsQ.refetch();
+    dispatch(setIsLoading(true));
+  }, [filterValues]);
 
-  // === Map settings ==
-  // Returns deck.gl color as [r,g,b,a]
-  const styleFunction = (feature: Feature<Geometry, PropertiesType>) => {
-    // console.log(typeof colorScales, colorScales);
-    // console.log("sample id", feature.properties.id, colorScales, colorScales(feature.properties.id));
-    if (!colorScales || !statsData || !isLoading) { return "#cbd5e1" }
-    if (typeof colorScales.scale == 'function') {
-      // Be careful that statsData might be empty.
-      return colorScales.scale(Number(statsData[feature.properties.id]?.value_n ?? 0)) || "#cbd5e1";
-    } else {
-      return colorScales;
+  // Set loading state
+  useEffect(() => {
+    if (geoData && statsData)
+      dispatch(setIsLoading(false));
+  }, [geoData, statsData, dispatch]);
+
+  // Update stats data
+  useEffect(() => {
+    if (statsQ.data) {
+      setStatsData(statsQ.data);
     }
-    // return colorScales && colorScales(Number(feature.properties.id)) || "#cbd5e1";
-  };
+  }, [statsQ.data]);
 
+  // Color scale calculation
+  const colorScales = useMemo(() => {
+    if (!statsData) return null;
+    return calculateColorScale(statsData, filterValues);
+  }, [statsData, filterValues]);
+
+  // Update palette range
+  useEffect(() => {
+    colorScales && dispatch(setPaletteRange(colorScales.legendColors));
+  }, [colorScales, dispatch]);
+
+  // Style function for GeoJSON
+  const styleFunction = useCallback((feature: Feature<Geometry, PropertiesType>) => {
+    if (!colorScales || !statsData) {
+      return "#cbd5e1";
+    }
+    if (typeof colorScales.scale === 'function') {
+      return colorScales.scale(Number(statsData[feature.properties.id]?.value_n ?? 0)) || "#cbd5e1";
+    }
+    return "#cbd5e1";
+  }, [colorScales, statsData]);
+
+  // GeoJSON layers for single map view
   const layers = useMemo(() => {
     if (!geoData) return [];
     return [
@@ -140,34 +124,37 @@ export default function GeoMap() {
         stroked: true,
         getLineColor: [255, 255, 255, 200],
         lineWidthMinPixels: 1,
-        // Previous used styleFunction
         getFillColor: (feature: Feature<Geometry, PropertiesType>) => {
-          // 复用你原来的 leaflet style 逻辑
-          // console.log(styleFunction(feature), feature, "Style Function")
           const s = toRgbaCss(styleFunction(feature));
-          // console.log(cssHslToRgba(s.fillColor, s.fillOpacity))
           return s;
         },
-
-
         updateTriggers: {
-          // Recompute colors when data, filters, or scale changes
           getFillColor: [geoData, statsData, colorScales],
         },
       }),
     ];
-  }, [geoData, statsData]);
+  }, [geoData, statsData, colorScales, styleFunction]);
 
-  // 改变Filter
-  // To Do
-  const changeFilter = (nextValues: panelState) => {
+  // Handle filter changes
+  const changeFilter = useCallback((nextValues: panelState) => {
     dispatch(setFilterValues(nextValues));
-  }
+  }, [dispatch]);
 
-  // Memoize the basemap TileLayer
+  // Handle view state changes for single map
+  const handleViewStateChange = useCallback((params: any) => {
+    const newViewState = params.viewState as MapViewState;
+    dispatch(setViewState({
+      longitude: newViewState.longitude,
+      latitude: newViewState.latitude,
+      zoom: newViewState.zoom,
+    }));
+  }, [dispatch]);
+
+  // Basemap layer - memoized
   const basemap = useMemo(
     () =>
       new TileLayer({
+        id: 'basemap-single',
         data: [
           "https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
           "https://b.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
@@ -177,7 +164,6 @@ export default function GeoMap() {
         maxZoom: 19,
         tileSize: 256,
         renderSubLayers: (props: any) => {
-          // deck.gl TileLayer exposes bbox as {west, south, east, north}
           const { west, south, east, north } = props.tile.bbox;
           return new BitmapLayer(props, {
             data: undefined,
@@ -185,33 +171,91 @@ export default function GeoMap() {
             bounds: [west, south, east, north],
           });
         },
-        // Basemap should not intercept picking (hover/click)
         pickable: false,
-        autoHighlight: true
+        autoHighlight: false,
       }),
     []
   );
 
-  // Tooltip
+  // Tooltip for single map
   const getTooltip = useCallback((info: PickingInfo) => {
-    // When hover on the invalid area
-    if (!info.object || statsData == null || Object.keys(statsData).length == 0) return null;
+    if (!info.object || !statsData || Object.keys(statsData).length === 0) return null;
     const feature = info.object as Feature<Geometry, PropertiesType> | null;
     if (!feature) return null;
-    // console.log(object, typeof object);
-    // Here we can get object like {type: "Feature", geometry: {}, properties: {id: '06535', name: "xxxx"}}
-    const { id, name } = feature?.properties;
+
+    const { id, name } = feature.properties;
     const stat = statsData?.[id];
+
+    const fmt = (v: number) => (v * 100).toFixed(2) + "%";
+
+    let content = `<div style="font-family: sans-serif; font-size: 12px; padding: 8px; min-width: 150px;">`;
+    content += `<div style="font-weight: bold; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin-bottom: 4px;">${name || id}</div>`;
+
+    if (stat) {
+      content += `<div style="display: flex; justify-content: space-between;"><span style="color: #64748b;">${filterValues.metric}:</span><span style="font-weight: bold;">${fmt(stat.value)}</span></div>`;
+      content += `<div style="display: flex; justify-content: space-between; font-size: 10px; margin-top: 4px; color: #94a3b8;"><span>Total Cases:</span><span>${stat.cases_total?.toLocaleString() ?? 0}</span></div>`;
+    } else {
+      content += `<div style="color: #94a3b8; font-size: 10px;">No data</div>`;
+    }
+    content += `</div>`;
+
     return {
-      html: `<h2>Message:</h2> <div>${'Test'}</div>`,
+      html: content,
       style: {
-        backgroundColor: '#f00',
-        fontSize: '0.8em'
+        backgroundColor: 'white',
+        borderRadius: '8px',
+        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+        border: '1px solid #e2e8f0',
       }
     };
-  }, [statsData, geoData]);
+  }, [statsData, filterValues.metric]);
+
+  // Calculate grid columns for side-by-side view
+  const getGridCols = useCallback((count: number) => {
+    switch (count) {
+      case 2: return 'grid-cols-2';
+      case 3: return 'grid-cols-3';
+      case 4: return 'grid-cols-4';
+      case 5: return 'grid-cols-5';
+      default: return 'grid-cols-2';
+    }
+  }, []);
+
+  // Render Side-by-Side Mode
+  if (sideBySideEnabled) {
+    return (
+      <div className="flex w-full h-screen overflow-hidden">
+        {/* Left: Fixed Control Panel */}
+        <SideBySideControlPanel isLoading={isLoading} />
+
+        {/* Right: Maps Area */}
+        <div className="flex-1 relative">
+          {/* Maps Grid */}
+          <div className={`grid ${getGridCols(sideBySideCount)} h-full w-full`}>
+            {sideBySideYears.slice(0, sideBySideCount).map((year: number, index: number) => (
+              <div
+                key={`map-${index}-${year}`}
+                className="relative h-full border-r border-slate-200 last:border-r-0"
+              >
+                <MapPanel
+                  year={year}
+                  geoData={geoData}
+                  filterValues={filterValues}
+                  showYearLabel={true}
+                  syncMaps={syncMaps}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Render Single Map Mode
   return (
-    <div className="relative w-full h-screen">
+    <div className="relative w-full h-screen overflow-hidden">
+      {/* Control Panel - Floating on the left */}
       <div className="absolute top-4 left-4 z-[1000]">
         <ControlPanel
           isLoading={isLoading}
@@ -221,23 +265,33 @@ export default function GeoMap() {
         />
       </div>
 
+      {/* Loading Overlay */}
       {isLoading && (
         <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-[1000] bg-white px-6 py-4 rounded-lg shadow-xl flex items-center gap-3 border border-slate-100">
           <div className="animate-spin h-5 w-5 border-2 border-blue-600 rounded-full border-t-transparent"></div>
           <span className="font-medium text-slate-700">Loading Datasets...</span>
         </div>
       )}
-      {/* try this, deck.gl */}
+
+      {/* Timeline Panel - Bottom Center */}
+      <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 z-[1000]">
+        <TimelinePanel />
+      </div>
+
+      {/* Single Map */}
       <DeckGL
-        initialViewState={{
-          longitude: 10.4515,
-          latitude: 51.1657,
-          zoom: 6,
+        viewState={{
+          ...viewState,
+          pitch: 0,
+          bearing: 0,
         }}
+        onViewStateChange={handleViewStateChange}
         controller={{ dragRotate: false, touchRotate: false }}
         layers={[basemap, ...layers]}
         getTooltip={getTooltip}
+        useDevicePixels={false}
       />
     </div>
   );
 }
+
