@@ -1,9 +1,5 @@
-<<<<<<< HEAD
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 // import { MapContainer, TileLayer, GeoJSON } from "react-leaflet";
-=======
-import { useState, useEffect, useMemo, useCallback } from "react";
->>>>>>> 5b1149d45fee1e31999836b2fffcf6e23f3c8f02
 import "leaflet/dist/leaflet.css";
 
 import ControlPanel from "./ControlPanel";
@@ -17,13 +13,11 @@ import { BitmapLayer } from '@deck.gl/layers';
 import { useGeoData, useStats } from "@/api/mapbox";
 import { calculateColorScale, toRgbaCss } from "@/features/utils/ColorUtils";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
-<<<<<<< HEAD
-import { selectFilterConfig, selectFilterValues, selectIsLoading, setFilterValues, setIsLoading } from "@/features/map/mapSlice";
+// import { selectFilterConfig, selectFilterValues, selectIsLoading, setFilterValues, setIsLoading } from "@/features/map/mapSlice";
 import { selectPaletteRange, selectToolTipTemplate, setPaletteRange } from "../utils/utilsSlice";
 import { substituteParams } from "../utils/utils";
 // TODO: We need a skeleton page we the first time we load the geo data....
 // .
-=======
 import {
   selectFilterConfig,
   selectFilterValues,
@@ -37,12 +31,11 @@ import {
   selectSyncMaps,
   setViewState,
 } from "@/features/map/mapSlice";
-import { setPaletteRange } from "../utils/utilsSlice";
+// import { setPaletteRange } from "../utils/utilsSlice";
 import MapPanel from "./MapPanel";
 import TimelinePanel from "./TimelinePanel";
 import SideBySideControlPanel from "./SideBySideControlPanel";
 
->>>>>>> 5b1149d45fee1e31999836b2fffcf6e23f3c8f02
 export default function GeoMap() {
   // Geo data storage
   const [stateGeoData, setStateGeoData] = useState<any>(null);
@@ -54,7 +47,6 @@ export default function GeoMap() {
   const filterValues = useAppSelector(selectFilterValues);
   const filterConfig = useAppSelector(selectFilterConfig);
   const isLoading = useAppSelector(selectIsLoading);
-<<<<<<< HEAD
   const toolTipTemplate = useAppSelector(selectToolTipTemplate);
   // We need to read it frequently, so I use the useRef here instead of use AppSelector directly.
   const toolTipTemplateRef = useRef(toolTipTemplate);
@@ -65,7 +57,6 @@ export default function GeoMap() {
   }, [toolTipTemplate]);
   // Color scales
   // const [colorScales, setColorScales] = useState<d3Scale.ScaleSequential<string, never> | null | d3Scale.ScaleLinear<string, string, never> | Function>(null);
-=======
 
   // Side-by-side state
   const sideBySideEnabled = useAppSelector(selectSideBySideEnabled);
@@ -77,7 +68,6 @@ export default function GeoMap() {
   const syncMaps = useAppSelector(selectSyncMaps);
 
   // Queries
->>>>>>> 5b1149d45fee1e31999836b2fffcf6e23f3c8f02
   const geoQ = useGeoData();
   const statsQ = useStats(filterValues);
 
