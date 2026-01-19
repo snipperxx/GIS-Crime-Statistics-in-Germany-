@@ -12,14 +12,24 @@ export type ViewState = {
   zoom: number;
 };
 
+// Comparison modes for side-by-side
+export type ComparisonMode = "years" | "metrics";
+
+// Metric types for comparison
+export type ComparisonMetric = "crime" | "gdp" | "population";
+
 export type MapState = {
   panelValues: panelState;
   panelConfig: PanelFilterConfig;
   isLoading: boolean;
   // Side-by-side mode
   sideBySideEnabled: boolean;
-  sideBySideCount: number; // 2-5 maps
+  sideBySideCount: number; // 2-5 maps for years mode, 2-3 for metrics mode
   sideBySideYears: number[]; // Years to show in side-by-side mode
+  // Comparison mode
+  comparisonMode: ComparisonMode; // "years" or "metrics"
+  comparisonYear: number; // Single year for metrics comparison
+  comparisonMetrics: ComparisonMetric[]; // Metrics to compare (crime, gdp, population)
   // Synchronized view state
   viewState: ViewState;
   syncMaps: boolean;
@@ -36,6 +46,10 @@ const initialState: MapState = {
   sideBySideEnabled: false,
   sideBySideCount: 2,
   sideBySideYears: [2023, 2022],
+  // Comparison mode
+  comparisonMode: "years",
+  comparisonYear: 2023,
+  comparisonMetrics: ["crime", "gdp"],
   // Synchronized view state
   viewState: {
     longitude: 10.4515,
@@ -53,8 +67,6 @@ const mapSlice = createSlice({
   initialState,
   reducers: {
     setFilterValues(state, action: PayloadAction<panelState>) {
-      //   console.log("Update Filter", state, action.payload);
-      // 合并两次的state
       state.panelValues = { ...state.panelValues, ...action.payload };
     },
     resetFilterValue(state) {
@@ -74,18 +86,17 @@ const mapSlice = createSlice({
       state.sideBySideEnabled = action.payload;
     },
     setSideBySideCount(state, action: PayloadAction<number>) {
-      const count = Math.min(5, Math.max(2, action.payload));
+      const maxCount = state.comparisonMode === "metrics" ? 3 : 5;
+      const count = Math.min(maxCount, Math.max(2, action.payload));
       state.sideBySideCount = count;
       // Adjust years array to match count
       const currentYears = state.sideBySideYears;
       if (currentYears.length < count) {
-        // Add more years
         const lastYear = currentYears[currentYears.length - 1] || 2023;
         for (let i = currentYears.length; i < count; i++) {
           currentYears.push(lastYear - i);
         }
       } else if (currentYears.length > count) {
-        // Trim years
         state.sideBySideYears = currentYears.slice(0, count);
       }
     },
@@ -96,6 +107,48 @@ const mapSlice = createSlice({
       const { index, year } = action.payload;
       if (index >= 0 && index < state.sideBySideYears.length) {
         state.sideBySideYears[index] = year;
+      }
+    },
+    // Comparison mode actions
+    setComparisonMode(state, action: PayloadAction<ComparisonMode>) {
+      state.comparisonMode = action.payload;
+      // Adjust count when switching modes
+      if (action.payload === "metrics") {
+        state.sideBySideCount = Math.min(3, state.sideBySideCount);
+        // Ensure we have at least 2 metrics selected
+        if (state.comparisonMetrics.length < 2) {
+          state.comparisonMetrics = ["crime", "gdp"];
+        }
+      }
+    },
+    setComparisonYear(state, action: PayloadAction<number>) {
+      state.comparisonYear = action.payload;
+    },
+    setComparisonMetrics(state, action: PayloadAction<ComparisonMetric[]>) {
+      const metrics = action.payload;
+      // Ensure at least 2, max 3 metrics
+      if (metrics.length >= 2 && metrics.length <= 3) {
+        state.comparisonMetrics = metrics;
+        state.sideBySideCount = metrics.length;
+      }
+    },
+    toggleComparisonMetric(state, action: PayloadAction<ComparisonMetric>) {
+      const metric = action.payload;
+      const currentMetrics = state.comparisonMetrics;
+      const index = currentMetrics.indexOf(metric);
+
+      if (index >= 0) {
+        // Remove metric (but keep at least 2)
+        if (currentMetrics.length > 2) {
+          state.comparisonMetrics = currentMetrics.filter(m => m !== metric);
+          state.sideBySideCount = state.comparisonMetrics.length;
+        }
+      } else {
+        // Add metric (max 3)
+        if (currentMetrics.length < 3) {
+          state.comparisonMetrics = [...currentMetrics, metric];
+          state.sideBySideCount = state.comparisonMetrics.length;
+        }
       }
     },
     // View state sync actions
@@ -125,6 +178,10 @@ export const {
   setSideBySideCount,
   setSideBySideYears,
   updateSideBySideYear,
+  setComparisonMode,
+  setComparisonYear,
+  setComparisonMetrics,
+  toggleComparisonMetric,
   setViewState,
   setSyncMaps,
   setIsPlaying,
@@ -145,6 +202,12 @@ export const selectSideBySideCount = (state: { filter: MapState }) =>
   state.filter.sideBySideCount;
 export const selectSideBySideYears = (state: { filter: MapState }) =>
   state.filter.sideBySideYears;
+export const selectComparisonMode = (state: { filter: MapState }) =>
+  state.filter.comparisonMode;
+export const selectComparisonYear = (state: { filter: MapState }) =>
+  state.filter.comparisonYear;
+export const selectComparisonMetrics = (state: { filter: MapState }) =>
+  state.filter.comparisonMetrics;
 export const selectViewState = (state: { filter: MapState }) =>
   state.filter.viewState;
 export const selectSyncMaps = (state: { filter: MapState }) =>

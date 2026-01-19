@@ -367,3 +367,134 @@ def post_map_data(body: MapDataRequest):
         except Exception as e:
             print(f"Map Data Error: {e}")
             raise HTTPException(status_code=500, detail=str(e))
+
+
+# === API: Get Population Data ===
+@app.get("/api/population/{level}")
+def get_population(
+    level: str,
+    year: Optional[int] = Query(None, description="Filter by year (optional)")
+):
+    """Get population data for states or kreise."""
+    if level == "state":
+        table_name = "state_population"
+        id_col = "state_code"
+    elif level == "kreis":
+        table_name = "kreis_population"
+        id_col = "kreis_code"
+    else:
+        raise HTTPException(status_code=400, detail="Invalid level. Use 'state' or 'kreis'.")
+
+    if year:
+        sql = text(f"""
+            SELECT {id_col} as id, year, population
+            FROM {table_name}
+            WHERE year = :year
+            ORDER BY {id_col}
+        """)
+        params = {"year": year}
+    else:
+        sql = text(f"""
+            SELECT {id_col} as id, year, population
+            FROM {table_name}
+            ORDER BY {id_col}, year
+        """)
+        params = {}
+
+    with SessionLocal() as session:
+        try:
+            result = session.execute(sql, params).mappings().all()
+            return result
+        except Exception as e:
+            print(f"Population Data Error: {e}")
+            raise HTTPException(status_code=500, detail=str(e))
+
+
+# === API: Get GDP Data ===
+@app.get("/api/gdp/{level}")
+def get_gdp(
+    level: str,
+    year: Optional[int] = Query(None, description="Filter by year (optional)")
+):
+    """Get GDP data for states or kreise. Values are in millions of euros."""
+    if level == "state":
+        table_name = "state_gdp"
+        id_col = "state_code"
+    elif level == "kreis":
+        table_name = "kreis_gdp"
+        id_col = "kreis_code"
+    else:
+        raise HTTPException(status_code=400, detail="Invalid level. Use 'state' or 'kreis'.")
+
+    if year:
+        sql = text(f"""
+            SELECT {id_col} as id, year, gdp
+            FROM {table_name}
+            WHERE year = :year
+            ORDER BY {id_col}
+        """)
+        params = {"year": year}
+    else:
+        sql = text(f"""
+            SELECT {id_col} as id, year, gdp
+            FROM {table_name}
+            ORDER BY {id_col}, year
+        """)
+        params = {}
+
+    with SessionLocal() as session:
+        try:
+            result = session.execute(sql, params).mappings().all()
+            return result
+        except Exception as e:
+            print(f"GDP Data Error: {e}")
+            raise HTTPException(status_code=500, detail=str(e))
+
+
+# === API: Get Combined Statistics (Population + GDP + Crime) ===
+@app.get("/api/statistics/{level}")
+def get_statistics(
+    level: str,
+    year: int = Query(..., description="Year for statistics"),
+    crime: str = Query("------", description="Crime code")
+):
+    """Get combined statistics including population, GDP, and crime data for a specific year."""
+    if level == "state":
+        crime_table = "crime_stats_state"
+        pop_table = "state_population"
+        gdp_table = "state_gdp"
+        id_col = "state_code"
+    elif level == "kreis":
+        crime_table = "crime_stats_kreis"
+        pop_table = "kreis_population"
+        gdp_table = "kreis_gdp"
+        id_col = "kreis_code"
+    else:
+        raise HTTPException(status_code=400, detail="Invalid level. Use 'state' or 'kreis'.")
+
+    sql = text(f"""
+        SELECT 
+            c.{id_col} as id,
+            COALESCE(p.population, 0) as population,
+            COALESCE(g.gdp, 0) as gdp,
+            COALESCE(c.cases_total, 0) as cases_total,
+            COALESCE(c.cases_per_100k, 0) as cases_per_100k,
+            COALESCE(c.clearance_rate, 0) as clearance_rate,
+            CASE WHEN p.population > 0 AND g.gdp > 0 
+                 THEN (g.gdp * 1000000.0 / p.population) 
+                 ELSE 0 END as gdp_per_capita
+        FROM {crime_table} c
+        LEFT JOIN {pop_table} p ON c.{id_col} = p.{id_col.replace('state_code', 'state_code').replace('kreis_code', 'kreis_code')} AND p.year = :year
+        LEFT JOIN {gdp_table} g ON c.{id_col} = g.{id_col.replace('state_code', 'state_code').replace('kreis_code', 'kreis_code')} AND g.year = :year
+        WHERE c.year = :year AND c.crime_code = :crime
+        ORDER BY c.{id_col}
+    """)
+    params = {"year": year, "crime": crime}
+
+    with SessionLocal() as session:
+        try:
+            result = session.execute(sql, params).mappings().all()
+            return result
+        except Exception as e:
+            print(f"Statistics Error: {e}")
+            raise HTTPException(status_code=500, detail=str(e))

@@ -179,7 +179,7 @@ function hslToRgb(
   else if (2 <= h && h < 3) [r1, g1, b1] = [0, c, x];
   else if (3 <= h && h < 4) [r1, g1, b1] = [0, x, c];
   else if (4 <= h && h < 5) [r1, g1, b1] = [x, 0, c];
-  else [r1, g1, b1] = [c, 0, x];
+  else[r1, g1, b1] = [c, 0, x];
 
   const m = l - c / 2;
   return {
@@ -259,7 +259,7 @@ export const calculateColorScale = (
     // Give different color ranges for different keys.
     if (metric === "clearance_rate")
       func = d3Scale.scaleSequential(interpolateGreens).domain([0, maxVal]); // 破案率用绿色
-    if (metric === "suspects_male_share")
+    else if (metric === "suspects_male_share")
       func = d3Scale.scaleSequential(interpolateBlues).domain([0, maxVal]); // 男性比例用蓝色
     else func = d3Scale.scaleSequential(interpolateReds).domain([0, maxVal]);
     legendColors = {

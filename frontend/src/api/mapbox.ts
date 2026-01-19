@@ -89,3 +89,47 @@ export const useCrime = () => {
     placeholderData: (previousData) => previousData, // Keep previous data to prevent 闪烁
   });
 };
+
+// Preprocess GDP/Population data into the same format as crime stats
+const preprocessMetricData = (level: string, data: any[], valueKey: string): CrimeStatsDict => {
+  const dict: CrimeStatsDict = {};
+  data.forEach((item: any) => {
+    const data_id = String(item.id).padStart(level === "kreis" ? 5 : 2, "0");
+    const val = item[valueKey] ?? 0;
+    dict[data_id] = {
+      id: data_id,
+      value: val,
+      value_n: val, // Normalized value (same for now, can add scaling later)
+      cases_total: val,
+    };
+  });
+  return dict;
+};
+
+// Get GDP data for a specific year and level
+export const useGdp = (level: string, year: number, enabled: boolean = true) => {
+  return useQuery({
+    queryKey: ["gdp", level, year],
+    queryFn: async () => {
+      const response = await axios.get(`/api/gdp/${level}`, { params: { year } });
+      return preprocessMetricData(level, response.data, "gdp");
+    },
+    enabled,
+    staleTime: 5 * 60 * 1000, // 5min cache
+    placeholderData: (prev) => prev,
+  });
+};
+
+// Get Population data for a specific year and level
+export const usePopulation = (level: string, year: number, enabled: boolean = true) => {
+  return useQuery({
+    queryKey: ["population", level, year],
+    queryFn: async () => {
+      const response = await axios.get(`/api/population/${level}`, { params: { year } });
+      return preprocessMetricData(level, response.data, "population");
+    },
+    enabled,
+    staleTime: 5 * 60 * 1000, // 5min cache
+    placeholderData: (prev) => prev,
+  });
+};
