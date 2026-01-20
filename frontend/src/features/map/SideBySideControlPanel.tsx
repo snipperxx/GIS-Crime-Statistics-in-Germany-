@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import clsx from "clsx";
 import Select from "../comps/Select";
-import { defaultMetricsValues } from "../utils/constants";
+import { defaultMetricsValues, defaultMetricsOption } from "../utils/constants";
 import { selectPaletteRange } from "../utils/utilsSlice";
 import {
     selectFilterValues,
@@ -350,7 +350,7 @@ const SideBySideControlPanel = ({ isLoading = false }: SideBySideControlPanelPro
                                 <label className="text-xs font-semibold text-slate-600">Color By (Metric)</label>
                                 <Select
                                     defaultValue={filterValues.metric as string || ''}
-                                    option={defaultMetrics}
+                                    option={defaultMetricsOption}
                                     onSelect={(val: string) => handleFilterChange("metric", val)}
                                 />
                             </div>
