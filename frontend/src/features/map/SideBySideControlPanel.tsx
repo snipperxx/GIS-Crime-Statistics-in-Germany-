@@ -154,9 +154,7 @@ const SideBySideControlPanel = ({ isLoading = false }: SideBySideControlPanelPro
         dispatch(setSideBySideEnabled(false));
     }, [dispatch]);
 
-<<<<<<< HEAD
-    const getMetricName = (id: string) => defaultMetricsValues[id];
-=======
+
     const handleModeChange = useCallback((mode: ComparisonMode) => {
         dispatch(setComparisonMode(mode));
     }, [dispatch]);
@@ -243,11 +241,7 @@ const SideBySideControlPanel = ({ isLoading = false }: SideBySideControlPanelPro
         dispatch(toggleComparisonMetric(metric));
     }, [dispatch]);
 
-    const getMetricName = (id: string) => {
-        const metric = defaultMetrics.find(it => it.value === id);
-        return metric ? metric.label : '';
-    };
->>>>>>> 24e91f9842dd46a697bfae916e6009ed61d2b58b
+    const getMetricName = (id: string) => defaultMetricsValues[id];
 
     // Years available to drag (not yet selected)
     const availableToSelect = useMemo(() =>

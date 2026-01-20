@@ -19,7 +19,7 @@ import { substituteParams } from "../utils/utils";
 // Workers
 import { wrap } from "comlink";
 import type { GeoOutlineWorkerApi } from "@/workers/geoOutline.worker";
-import { selectToolTipTemplate, setPaletteRange } from "../utils/utilsSlice";
+// import { selectToolTipTemplate, setPaletteRange } from "../utils/utilsSlice";
 // TODO: We need a skeleton page we the first time we load the geo data....
 // .
 import {
