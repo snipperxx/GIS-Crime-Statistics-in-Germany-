@@ -19,6 +19,7 @@ import { substituteParams } from "../utils/utils";
 // Workers
 import { wrap } from "comlink";
 import type { GeoOutlineWorkerApi } from "@/workers/geoOutline.worker";
+import { selectToolTipTemplate, setPaletteRange } from "../utils/utilsSlice";
 // TODO: We need a skeleton page we the first time we load the geo data....
 // .
 import {
@@ -28,11 +29,13 @@ import {
   setFilterValues,
   setIsLoading,
   selectSideBySideEnabled,
-  selectSideBySideCount,
   selectSideBySideYears,
   selectViewState,
   selectSyncMaps,
   setViewState,
+  selectComparisonMode,
+  selectComparisonYear,
+  selectComparisonMetrics,
 } from "@/features/map/mapSlice";
 // import { setPaletteRange } from "../utils/utilsSlice";
 import MapPanel from "./MapPanel";
@@ -68,8 +71,25 @@ export default function GeoMap() {
   // const [colorScales, setColorScales] = useState<d3Scale.ScaleSequential<string, never> | null | d3Scale.ScaleLinear<string, string, never> | Function>(null);
   // Side-by-side state
   const sideBySideEnabled = useAppSelector(selectSideBySideEnabled);
-  const sideBySideCount = useAppSelector(selectSideBySideCount);
   const sideBySideYears = useAppSelector(selectSideBySideYears);
+
+  // Comparison mode state
+  const comparisonMode = useAppSelector(selectComparisonMode);
+  const comparisonYear = useAppSelector(selectComparisonYear);
+  const comparisonMetrics = useAppSelector(selectComparisonMetrics);
+
+  // Track previous side-by-side state to detect mode switches
+  const prevSideBySideRef = useRef(sideBySideEnabled);
+  const [singleMapKey, setSingleMapKey] = useState(0);
+
+  // When switching FROM side-by-side back to single, increment key to force remount
+  useEffect(() => {
+    if (prevSideBySideRef.current && !sideBySideEnabled) {
+      // Switching from side-by-side to single mode
+      setSingleMapKey(prev => prev + 1);
+    }
+    prevSideBySideRef.current = sideBySideEnabled;
+  }, [sideBySideEnabled]);
 
   // View sync state
   const viewState = useAppSelector(selectViewState);
@@ -157,6 +177,33 @@ export default function GeoMap() {
     }
     return "#cbd5e1";
   }, [colorScales, statsData]);
+
+  // GeoJSON layers for single map view - recreated when switching modes
+  // const layers = useMemo(() => {
+  //   console.log("重新渲染");
+  //   if (!geoData) return [];
+  //   return [
+  //     new GeoJsonLayer({
+  //       id: `geojson-single`,
+  //       data: geoData,
+  //       pickable: true,
+  //       autoHighlight: true,
+  //       selectedFeatureIndexes: geoData.value?.features?.length ? [0] : [],
+  //       filled: true,
+  //       stroked: true,
+  //       getLineColor: [255, 255, 255, 200],
+  //       lineWidthMinPixels: 1,
+  //       getFillColor: (feature: Feature<Geometry, PropertiesType>) => {
+  //         const s = toRgbaCss(styleFunction(feature));
+  //         return s;
+  //       },
+  //       updateTriggers: {
+  //         getFillColor: [geoData, statsData, colorScales],
+  //       },
+  //     }),
+  //   ];
+  // }, [geoData, statsData, colorScales, styleFunction, sideBySideEnabled]);
+
   // Handle filter changes
   const changeFilter = useCallback((nextValues: panelState) => {
     dispatch(setFilterValues(nextValues));
@@ -204,7 +251,7 @@ export default function GeoMap() {
       fillLayer,
       outlineLayer
     ];
-  }, [statsData, colorScales, outlines]);
+  }, [statsData, colorScales, outlines, sideBySideEnabled]);
 
 
   // Handle view state changes for single map
@@ -217,7 +264,7 @@ export default function GeoMap() {
     }));
   }, [dispatch]);
 
-  // Basemap layer - memoized
+  // Basemap layer - recreated when switching between modes to get fresh WebGL resources
   const basemap = useMemo(
     () =>
       new TileLayer({
@@ -241,7 +288,7 @@ export default function GeoMap() {
         pickable: false,
         autoHighlight: false,
       }),
-    []
+    [sideBySideEnabled] // Recreate when switching modes to get fresh WebGL resources
   );
   // Tooltip
   const getTooltip = useCallback((info: PickingInfo) => {
@@ -293,6 +340,9 @@ export default function GeoMap() {
 
   // Render Side-by-Side Mode
   if (sideBySideEnabled) {
+    const isMetricsMode = comparisonMode === "metrics";
+    const itemCount = isMetricsMode ? comparisonMetrics.length : sideBySideYears.length;
+
     return (
       <div className="flex w-full h-screen overflow-hidden">
         {/* Left: Fixed Control Panel */}
@@ -301,21 +351,43 @@ export default function GeoMap() {
         {/* Right: Maps Area */}
         <div className="flex-1 relative">
           {/* Maps Grid */}
-          <div className={`grid ${getGridCols(sideBySideCount)} h-full w-full`}>
-            {sideBySideYears.slice(0, sideBySideCount).map((year: number, index: number) => (
-              <div
-                key={`map-${index}-${year}`}
-                className="relative h-full border-r border-slate-200 last:border-r-0"
-              >
-                <MapPanel
-                  year={year}
-                  geoData={geoData}
-                  filterValues={filterValues}
-                  showYearLabel={true}
-                  syncMaps={syncMaps}
-                />
-              </div>
-            ))}
+          <div className={`grid ${getGridCols(itemCount)} h-full w-full`}>
+            {isMetricsMode ? (
+              // METRICS MODE: Compare different metrics for the same year
+              comparisonMetrics.map((metric, index) => (
+                <div
+                  key={`map-panel-metric-${metric}`}
+                  className="relative h-full border-r border-slate-200 last:border-r-0"
+                >
+                  <MapPanel
+                    year={comparisonYear}
+                    geoData={geoData}
+                    filterValues={filterValues}
+                    showYearLabel={false}
+                    syncMaps={syncMaps}
+                    mapId={`sbs-metric-${index}`}
+                    comparisonMetric={metric}
+                  />
+                </div>
+              ))
+            ) : (
+              // YEARS MODE: Compare same metric across different years
+              sideBySideYears.map((year: number, index: number) => (
+                <div
+                  key={`map-panel-year-${year}`}
+                  className="relative h-full border-r border-slate-200 last:border-r-0"
+                >
+                  <MapPanel
+                    year={year}
+                    geoData={geoData}
+                    filterValues={filterValues}
+                    showYearLabel={true}
+                    syncMaps={syncMaps}
+                    mapId={`sbs-${index}`}
+                  />
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>
@@ -348,8 +420,9 @@ export default function GeoMap() {
         <TimelinePanel />
       </div>
 
-      {/* Single Map */}
+      {/* Single Map - key includes counter to force remount when switching from side-by-side */}
       <DeckGL
+        key={`single-map-view-${singleMapKey}`}
         viewState={{
           ...viewState,
           pitch: 0,
