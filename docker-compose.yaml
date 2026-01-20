@@ -46,4 +46,4 @@ services:
       - /app/node_modules
     environment:
       - CHOKIDAR_USEPOLLING=true
-    command: sh -lc "[ -d node_modules ] && [ -f node_modules/.package-lock.json ] || npm i; npm run dev -- --host 0.0.0.0"
+    command: sh -lc "npm install; npm run dev -- --host 0.0.0.0"

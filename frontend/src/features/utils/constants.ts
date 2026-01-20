@@ -15,7 +15,14 @@ export const defaultPanelValues: panelState = {
   year2: "2015",
   crime: "All",
 };
-export const defaultMetrics: Option[] = [
+export const defaultMetricsValues: { [key: string]: string } = {
+  cases_per_100k: "Crime Rate (Cases/100k)",
+  clearance_rate: "Clearance Rate (Aufklärungsquote)",
+  suspects_male_share: "Male Suspects Share (%)",
+  non_german_share: "Non-German Suspects Share (%)",
+  gun_share: "Gun Crime Share (%)",
+};
+export const defaultMetricsOption: Option[] = [
   { value: "cases_per_100k", label: "Crime Rate (Cases/100k)" },
   { value: "clearance_rate", label: "Clearance Rate (Aufklärungsquote)" },
   { value: "suspects_male_share", label: "Male Suspects Share (%)" },
@@ -78,7 +85,7 @@ export const defaultPanelConfig: PanelFilterConfig = {
       type: "select",
       name: "View by",
       key: "metric",
-      options: defaultMetrics,
+      options: defaultMetricsOption,
     },
     {
       id: 8,
@@ -120,6 +127,52 @@ export const defaultPanelConfig: PanelFilterConfig = {
 
 // Tooltip template default
 export const defaultTooltipTemplate = {
-  single: { default: "" },
-  compare: { default: "" },
+  single: {
+    default: `<div class="flex flex-col gap-2">
+    <div class="flex justify-between items-center">
+      <div class="font-bold text-lg">{name}</div>
+      <div class="text-sm text-gray-500">{year1}</div>
+    </div>
+
+    <div class="flex flex-col gap-0.5 items-stretch w-full">
+    <div class="flex justify-between items-center">
+        <div class="font-semibold">View by:</div>
+        <div >{metric}</div>
+      </div>
+      <div class="flex justify-between items-center">
+        <div class="font-semibold">Cases Total:</div>
+        <div class="text-amber-600">{cases_total}</div>
+      </div>
+      <div class="flex justify-between items-center">
+        <div class="font-semibold">Rate:</div>
+        <div class="text-gray-700">{value_n|percent}</div>
+      </div>
+    </div>
+
+  </div>`,
+  },
+  compare: {
+    default: `<div class="flex flex-col gap-2">
+    <div class="flex justify-between items-center">
+      <div class="font-bold text-lg">{name}</div>
+      <div class="text-sm text-gray-500">{year1}-{year2}</div>
+    </div>
+
+    <div class="flex flex-col gap-0.5 items-stretch w-full">
+    <div class="flex justify-between items-center">
+        <div class="font-semibold">View by:</div>
+        <div >{metric}</div>
+      </div>
+      <div class="flex justify-between items-center">
+        <div class="font-semibold">Cases Total:</div>
+        <div class="text-amber-600">{cases_total}</div>
+      </div>
+      <div class="flex justify-between items-center">
+        <div class="font-semibold">Rate:</div>
+        <div class="text-gray-700">{value_n|percents}</div>
+      </div>
+    </div>
+
+  </div>`,
+  },
 };

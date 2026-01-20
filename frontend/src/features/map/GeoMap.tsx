@@ -5,17 +5,20 @@ import "leaflet/dist/leaflet.css";
 import ControlPanel from "./ControlPanel";
 import { CrimeStatsDict, panelState, PropertiesType } from "../../types";
 import DeckGL from '@deck.gl/react';
-import { GeoJsonLayer } from '@deck.gl/layers';
+import { GeoJsonLayer, PathLayer } from '@deck.gl/layers';
 import type { Feature, Geometry } from 'geojson';
 import type { PickingInfo, MapViewState } from '@deck.gl/core';
 import { TileLayer } from '@deck.gl/geo-layers';
 import { BitmapLayer } from '@deck.gl/layers';
 import { useGeoData, useStats } from "@/api/mapbox";
-import { calculateColorScale, toRgbaCss } from "@/features/utils/ColorUtils";
+import { calculateColorScale, toRgbaArray, toRgbaCss } from "@/features/utils/ColorUtils";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 // import { selectFilterConfig, selectFilterValues, selectIsLoading, setFilterValues, setIsLoading } from "@/features/map/mapSlice";
 import { selectPaletteRange, selectToolTipTemplate, setPaletteRange } from "../utils/utilsSlice";
 import { substituteParams } from "../utils/utils";
+// Workers
+import { wrap } from "comlink";
+import type { GeoOutlineWorkerApi } from "@/workers/geoOutline.worker";
 // TODO: We need a skeleton page we the first time we load the geo data....
 // .
 import {
@@ -35,19 +38,23 @@ import {
 import MapPanel from "./MapPanel";
 import TimelinePanel from "./TimelinePanel";
 import SideBySideControlPanel from "./SideBySideControlPanel";
+import { defaultMetricsValues } from "../utils/constants";
 
 export default function GeoMap() {
   // Geo data storage
   const [stateGeoData, setStateGeoData] = useState<any>(null);
   const [kreisGeoData, setKreisGeoData] = useState<any>(null);
   const [statsData, setStatsData] = useState<CrimeStatsDict | null>(null);
-
+  // Geo data lines
+  const [stateOutlines, setStateOutlines] = useState<Array<{ id: string; path: number[][] }>>([]);
+  const [kreisOutlines, setkreisOutlines] = useState<Array<{ id: string; path: number[][] }>>([]);
   // Redux state
   const dispatch = useAppDispatch();
   const filterValues = useAppSelector(selectFilterValues);
   const filterConfig = useAppSelector(selectFilterConfig);
   const isLoading = useAppSelector(selectIsLoading);
   const toolTipTemplate = useAppSelector(selectToolTipTemplate);
+  const paletteRange = useAppSelector(selectPaletteRange);
   // We need to read it frequently, so I use the useRef here instead of use AppSelector directly.
   const toolTipTemplateRef = useRef(toolTipTemplate);
   // And use Effect to control update
@@ -55,9 +62,10 @@ export default function GeoMap() {
     toolTipTemplateRef.current = toolTipTemplate;
     // console.log(toolTipTemplate);
   }, [toolTipTemplate]);
+  // Workers
+  const workerRef = useRef<ReturnType<typeof wrap < GeoOutlineWorkerApi>> | null>(null);
   // Color scales
   // const [colorScales, setColorScales] = useState<d3Scale.ScaleSequential<string, never> | null | d3Scale.ScaleLinear<string, string, never> | Function>(null);
-
   // Side-by-side state
   const sideBySideEnabled = useAppSelector(selectSideBySideEnabled);
   const sideBySideCount = useAppSelector(selectSideBySideCount);
@@ -76,12 +84,33 @@ export default function GeoMap() {
     if (!filterValues || !filterValues.level) return null;
     return filterValues.level === "state" ? stateGeoData : kreisGeoData;
   }, [stateGeoData, kreisGeoData, filterValues?.level]);
-
+  // Outlines
+  const outlines = useMemo(() => {
+    if (!filterValues || !filterValues.level) return [];
+    return filterValues.level === "state" ? stateOutlines : kreisOutlines;
+  }, [filterValues?.level, stateOutlines, kreisOutlines])
+  // Load workers
+  useEffect(() => {
+    const w = new Worker(new URL("../../workers/geoOutline.worker.ts", import.meta.url), {
+      type: "module"
+    })
+    workerRef.current = wrap<GeoOutlineWorkerApi>(w);
+    // Terminate when close
+    return () => w.terminate();
+  }, [])
   // Load geo data
   useEffect(() => {
     if (geoQ.data) {
       setStateGeoData(geoQ.data.geoStateRes);
       setKreisGeoData(geoQ.data.geoKreisRes);
+      // 获取线
+      const run = async () => {
+        const outlinet = await workerRef.current?.extractOutlines(geoQ.data.geoStateRes.features);
+        const outlineK = await workerRef.current?.extractOutlines(geoQ.data.geoKreisRes.features);
+        outlinet && setStateOutlines(outlinet);
+        outlineK && setkreisOutlines(outlineK);
+      }
+      run();
     }
   }, [geoQ.data]);
 
@@ -93,8 +122,11 @@ export default function GeoMap() {
 
   // Set loading state
   useEffect(() => {
-    if (geoData && statsData)
+    if (geoData && statsData) {
       dispatch(setIsLoading(false));
+
+    }
+
   }, [geoData, statsData, dispatch]);
 
   // Update stats data
@@ -125,37 +157,55 @@ export default function GeoMap() {
     }
     return "#cbd5e1";
   }, [colorScales, statsData]);
-
-  // GeoJSON layers for single map view
-  const layers = useMemo(() => {
-    console.log("重新渲染");
-    if (!geoData) return [];
-    return [
-      new GeoJsonLayer({
-        id: `geojson`,
-        data: geoData,
-        pickable: true,
-        autoHighlight: true,
-        selectedFeatureIndexes: geoData.value?.features?.length ? [0] : [],
-        filled: true,
-        stroked: true,
-        getLineColor: [255, 255, 255, 200],
-        lineWidthMinPixels: 1,
-        getFillColor: (feature: Feature<Geometry, PropertiesType>) => {
-          const s = toRgbaCss(styleFunction(feature));
-          return s;
-        },
-        updateTriggers: {
-          getFillColor: [geoData, statsData, colorScales],
-        },
-      }),
-    ];
-  }, [geoData, statsData, colorScales, styleFunction]);
-
   // Handle filter changes
   const changeFilter = useCallback((nextValues: panelState) => {
     dispatch(setFilterValues(nextValues));
   }, [dispatch]);
+
+  // Deck.gl layers.
+  // GeoJSON layers
+  const layers = useMemo(() => {
+    // console.log("重新渲染");
+    if (!geoData) return [];
+    const fillLayer = new GeoJsonLayer({
+      id: `geojson`,
+      data: geoData,
+      pickable: true,
+      autoHighlight: true,
+      selectedFeatureIndexes: geoData.value?.features?.length ? [0] : [],
+      filled: true,
+      // stroked: true,
+      stroked: false,
+      getLineColor: [255, 255, 255, 255],
+      lineWidthMinPixels: 1,
+      getFillColor: (feature: Feature<Geometry, PropertiesType>) => {
+        const s = toRgbaArray(styleFunction(feature), 255);
+        return s;
+      },
+      updateTriggers: {
+        getFillColor: [statsData, colorScales],
+      },
+    });
+    const outlineLayer = new PathLayer({
+      id: 'geojson-outline',
+      data: outlines,
+      pickable: false,
+      getPath: (d) => {
+        return d.path;
+      },
+      widthMinPixels: 1,
+      getColor: [255, 255, 255, 255],
+      // getWidth: 1
+      widthUnits: "pixels",
+      visible: true
+
+    })
+    return [
+      fillLayer,
+      outlineLayer
+    ];
+  }, [statsData, colorScales, outlines]);
+
 
   // Handle view state changes for single map
   const handleViewStateChange = useCallback((params: any) => {
@@ -201,10 +251,10 @@ export default function GeoMap() {
 
     const { id, name } = feature.properties;
     const stat = statsData?.[id];
-    /*
 
-     // filterValues["metric"]
-    const { mode, metric } = filterValues;
+
+    // filterValues["metric"]
+    const { mode, metric, year1, year2 } = filterValues;
     let mode_template: { [key: string]: string } = {};
     mode_template = mode == "single" ? toolTipTemplateRef.current.single : toolTipTemplateRef.current.compare;
     // Find it corresponding metric template exists
@@ -212,35 +262,22 @@ export default function GeoMap() {
     // console.log(stat);
     // We use the customized toolTipTemplate here, we have the default template in the constants.ts
     // We need to substitute the params here...
-    console.log("stat", stat);
-    const html_template = substituteParams(template, { ...stat, name: name });
+    // console.log("stat", stat);
+    const html_template = substituteParams(template, { ...stat, name: name, metric: defaultMetricsValues[metric as string], year1: String(year1), year2: String(year2), legendMax: paletteRange.max, legendMin: paletteRange.min, legendVia: paletteRange.via });
     return {
-      html: html_template
-
-    */
-
-    const fmt = (v: number) => (v * 100).toFixed(2) + "%";
-
-    let content = `<div style="font-family: sans-serif; font-size: 12px; padding: 8px; min-width: 150px;">`;
-    content += `<div style="font-weight: bold; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin-bottom: 4px;">${name || id}</div>`;
-
-    if (stat) {
-      content += `<div style="display: flex; justify-content: space-between;"><span style="color: #64748b;">${filterValues.metric}:</span><span style="font-weight: bold;">${fmt(stat.value)}</span></div>`;
-      content += `<div style="display: flex; justify-content: space-between; font-size: 10px; margin-top: 4px; color: #94a3b8;"><span>Total Cases:</span><span>${stat.cases_total?.toLocaleString() ?? 0}</span></div>`;
-    } else {
-      content += `<div style="color: #94a3b8; font-size: 10px;">No data</div>`;
-    }
-    content += `</div>`;
-
-    return {
-      html: content,
+      html: html_template,
       style: {
-        backgroundColor: 'white',
-        borderRadius: '8px',
-        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-        border: '1px solid #e2e8f0',
-      }
-    };
+        background: `rgba(255, 255, 255, calc(var(--panel-alpha) / 100))`,
+        'backdrop-filter': `blur(8px)`,
+        color: "black",
+        width: '310px',
+        boxShadow: `0px 1px 2px #a7a7a7`,
+        // transition: "none"
+      },
+      className: "rounded-xs"
+
+    }
+
   }, [statsData, filterValues.metric]);
 
   // Calculate grid columns for side-by-side view
@@ -289,7 +326,7 @@ export default function GeoMap() {
   return (
     <div className="relative w-full h-screen overflow-hidden">
       {/* Control Panel - Floating on the left */}
-      <div className="absolute top-4 left-4 z-[1000]">
+      <div className="absolute top-4 left-4 z-[50]">
         <ControlPanel
           isLoading={isLoading}
           config={filterConfig}

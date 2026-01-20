@@ -6,7 +6,7 @@ import {
   interpolateGreens,
 } from "d3-scale-chromatic";
 import { setPaletteRange, TcolorScale } from "./utilsSlice";
-import { AppDispatch } from "@/app/store";
+import { rgb } from "d3-color";
 type RGBA = { r: number; g: number; b: number; a: number };
 export const defaultStyle = {
   fillColor: "#ccc",
@@ -284,4 +284,17 @@ export const calculateColorScale = (
     scale: func,
     legendColors: legendColors,
   };
+};
+
+export const toRgbaArray = (
+  scale: Function | string,
+  v: number,
+  a = 255,
+): [number, number, number, number] => {
+  let color = null;
+  if (typeof scale == "string") {
+    color = rgb(scale);
+  } else color = rgb(scale(v)); // c.r c.g c.b c.opacity
+  const alpha = Math.round((color.opacity ?? 1) * a);
+  return [color.r, color.g, color.b, alpha];
 };

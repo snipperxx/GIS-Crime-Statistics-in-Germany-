@@ -322,8 +322,7 @@ def post_map_data(body: MapDataRequest):
                 {id_col} as id,
                 COALESCE({val_expr}, 0) as value,
                 (CAST(COALESCE({val_expr}, 0) AS FLOAT) / {scale}) as value_n,
-                cases_total,
-                clearance_rate
+                cases_total
             FROM {table_name}
             WHERE year = :year1 AND crime_code = :crime
         """)

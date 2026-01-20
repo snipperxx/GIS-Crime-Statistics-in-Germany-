@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import clsx from "clsx";
 import Select from "../comps/Select";
-import { defaultMetrics } from "../utils/constants";
+import { defaultMetricsValues } from "../utils/constants";
 import { selectPaletteRange } from "../utils/utilsSlice";
 import {
     selectFilterValues,
@@ -55,10 +55,7 @@ const SideBySideControlPanel = ({ isLoading = false }: SideBySideControlPanelPro
         dispatch(setSideBySideEnabled(false));
     }, [dispatch]);
 
-    const getMetricName = (id: string) => {
-        const metric = defaultMetrics.find(it => it.value === id);
-        return metric ? metric.label : '';
-    };
+    const getMetricName = (id: string) => defaultMetricsValues[id];
 
     return (
         <div className="flex flex-col h-full w-[320px] bg-white/95 backdrop-blur-sm border-r border-slate-200 shadow-lg overflow-y-auto">

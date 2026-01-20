@@ -4,7 +4,7 @@ WORKDIR /app
 
 # Copy the list of necessary dependencies
 # COPY package.json ./
-COPY package.json ./
+COPY package.json./ package-lock.json./
 
 # Install dependencies
 # RUN yarn install
@@ -17,4 +17,4 @@ COPY . .
 EXPOSE 5173
 
 # Start the application and allow for connections from any host
-CMD ["yarn", "run", "dev", "--host"]
+CMD ["npm", "run", "dev", "--host"]

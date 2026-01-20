@@ -92,7 +92,10 @@ const mapSlice = createSlice({
     setSideBySideYears(state, action: PayloadAction<number[]>) {
       state.sideBySideYears = action.payload;
     },
-    updateSideBySideYear(state, action: PayloadAction<{ index: number; year: number }>) {
+    updateSideBySideYear(
+      state,
+      action: PayloadAction<{ index: number; year: number }>,
+    ) {
       const { index, year } = action.payload;
       if (index >= 0 && index < state.sideBySideYears.length) {
         state.sideBySideYears[index] = year;

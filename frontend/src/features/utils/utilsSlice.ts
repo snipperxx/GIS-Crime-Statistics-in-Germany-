@@ -16,6 +16,10 @@ export type utilsState = {
   // 调色盘左右
   palette: colorScalePalette;
   toolTipTemplate: toolTipTemplateType;
+  //   Transparency of panels
+  transparency: number;
+  //   When hover on the panel.
+  hoverTransparency: number;
 };
 
 const initialState: utilsState = {
@@ -25,6 +29,8 @@ const initialState: utilsState = {
     via: "",
   },
   toolTipTemplate: defaultTooltipTemplate,
+  transparency: 70,
+  hoverTransparency: 100,
 };
 const utilsSlice = createSlice({
   name: "utiils",
@@ -36,6 +42,12 @@ const utilsSlice = createSlice({
     setToolTipTemplate(state, action: PayloadAction<toolTipTemplateType>) {
       state.toolTipTemplate = action.payload;
     },
+    setTransparency(state, action: PayloadAction<number>) {
+      state.transparency = action.payload;
+    },
+    setHoverTransparency(state, action: PayloadAction<number>) {
+      state.hoverTransparency = action.payload;
+    },
   },
 });
 export const { setPaletteRange, setToolTipTemplate } = utilsSlice.actions;
@@ -44,3 +56,7 @@ export const selectPaletteRange = (state: { utils: utilsState }) =>
   state.utils.palette;
 export const selectToolTipTemplate = (state: { utils: utilsState }) =>
   state.utils.toolTipTemplate;
+export const selectTransparency = (state: { utils: utilsState }) =>
+  state.utils.transparency;
+export const selectHoverTransparency = (state: { utils: utilsState }) =>
+  state.utils.hoverTransparency;

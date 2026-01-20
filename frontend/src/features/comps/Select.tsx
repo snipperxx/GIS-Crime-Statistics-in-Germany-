@@ -27,7 +27,7 @@ const Select = (props: selectProps) => {
             left: rect.left,
             top: rect.bottom + 4,
             width: rect.width,
-            zIndex: 9999,
+            zIndex: 1100,
         });
     };
 

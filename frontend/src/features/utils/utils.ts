@@ -17,7 +17,7 @@ export const substituteParams = (
   };
 
   return template.replace(
-    /\$\{(\w+)(?:\|(\w+)(?::([^}]+))?)?\}/g,
+    /\{(\w+)(?:\|(\w+)(?::([^}]+))?)?\}/g,
     (_, key: string, fmtName?: string, fmtArg?: string) => {
       if (!(key in vars)) return "";
       const val = vars[key];
@@ -44,7 +44,11 @@ export type HtmlFormatter = (
 ) => string;
 
 // ===== helpers =====
-type NegStyle = (absText: string, suffix?: string) => string;
+type NegStyle = (
+  absText: string,
+  suffix?: string,
+  isNegative?: boolean,
+) => string;
 
 const normalizeNegZero = (n: number) => (Object.is(n, -0) ? 0 : n);
 
@@ -56,50 +60,80 @@ const avoidNegZero = (n: number, digits: number) => {
 };
 
 // ===== preset negative styles (Tailwind) =====
-// 你可以按需增删：用户通过 formatter 名称来选风格
 export const tooltipNegStyles: Record<string, NegStyle> = {
-  // 红色粗体负号：<span class="...">-</span>12.3%
-  redBold: (abs, suffix = "") =>
-    `<span class="text-rose-600 font-semibold">-</span>${abs}${suffix}`,
+  // 默认：仅对负数做红色粗体负号；正数不加符号
+  default: (abs, suffix = "", isNegative = false) =>
+    isNegative
+      ? `<span class="text-rose-600 font-semibold">-${abs}${suffix}</span>`
+      : `${abs}${suffix}`,
 
-  // 灰色负号
-  gray: (abs, suffix = "") =>
-    `<span class="text-slate-500">-</span>${abs}${suffix}`,
+  // 符号风格：正数 +，负数 -
+  symbol: (abs, suffix = "", isNegative = false) =>
+    `<span class="font-semibold ${isNegative ? "text-green-600" : "text-rose-600"}">${isNegative ? "-" : "+"}${abs}${suffix}</span>`,
 
-  // 会计风格括号：(12.3%)
-  paren: (abs, suffix = "") => `(${abs}${suffix})`,
+  // 灰色负号（仅负数）
+  gray: (abs, suffix = "", isNegative = false) =>
+    isNegative
+      ? `<span class="text-slate-500">-</span>${abs}${suffix}`
+      : `${abs}${suffix}`,
 
-  // 箭头风格：▼12.3%
-  arrowDown: (abs, suffix = "") =>
-    `<span class="text-rose-600 font-semibold">▼</span>${abs}${suffix}`,
+  // 会计风格括号（仅负数）：(12.3%)
+  paren: (abs, suffix = "", isNegative = false) =>
+    isNegative ? `(${abs}${suffix})` : `${abs}${suffix}`,
+
+  // 箭头风格（仅负数）：▼12.3%
+  arrowDown: (abs, suffix = "", isNegative = false) =>
+    isNegative
+      ? `<span class="text-rose-600 font-semibold">▼</span>${abs}${suffix}`
+      : `${abs}${suffix}`,
 };
 
 // ===== formatter factories =====
 function makePercentFormatter(negStyleKey: string | null): HtmlFormatter {
   return (v, digits = 0) => {
-    let n = avoidNegZero(Number(v) * 100, digits);
+    const n = avoidNegZero(Number(v) * 100, digits);
     const abs = Math.abs(n).toFixed(digits);
+    const isNeg = n < 0;
 
-    if (n < 0) {
-      if (!negStyleKey) return `-${abs}%`; // 不做样式化
-      const style = tooltipNegStyles[negStyleKey];
-      return style ? style(abs, "%") : `-${abs}%`;
+    // 不做样式化：只返回带 % 的字符串
+    if (!negStyleKey) return `${isNeg ? "-" : ""}${abs}%`;
+
+    const style = tooltipNegStyles[negStyleKey];
+    if (!style) return `${isNeg ? "-" : ""}${abs}%`;
+
+    // symbol 风格：0 不做样式；正负数都应用（显示 +/- 且上色）
+    if (negStyleKey === "symbol") {
+      if (n === 0) return `${abs}%`;
+      return style(abs, "%", isNeg);
     }
-    return `${abs}%`;
+
+    // 其它风格：正数不加符号/不做样式；负数才做样式
+    if (!isNeg) return `${abs}%`;
+    return style(abs, "%", true);
   };
 }
 
 function makeFixedFormatter(negStyleKey: string | null): HtmlFormatter {
   return (v, digits = 2) => {
-    let n = avoidNegZero(Number(v), digits);
+    const n = avoidNegZero(Number(v), digits);
     const abs = Math.abs(n).toFixed(digits);
+    const isNeg = n < 0;
 
-    if (n < 0) {
-      if (!negStyleKey) return `-${abs}`; // 不做样式化
-      const style = tooltipNegStyles[negStyleKey];
-      return style ? style(abs) : `-${abs}`;
+    // 不做样式化
+    if (!negStyleKey) return `${isNeg ? "-" : ""}${abs}`;
+
+    const style = tooltipNegStyles[negStyleKey];
+    if (!style) return `${isNeg ? "-" : ""}${abs}`;
+
+    // symbol 风格：0 不做样式；正负数都应用（显示 +/- 且上色）
+    if (negStyleKey === "symbol") {
+      if (n === 0) return `${abs}`;
+      return style(abs, "", isNeg);
     }
-    return abs;
+
+    // 其它风格：正数不加符号/不做样式；负数才做样式
+    if (!isNeg) return `${abs}`;
+    return style(abs, "", true);
   };
 }
 
@@ -107,8 +141,11 @@ function makeFixedFormatter(negStyleKey: string | null): HtmlFormatter {
 // 模板里写 ${rate|percent:1} 或 ${rate|percentParen:1} 等等
 export const tooltipFormatters: Record<string, HtmlFormatter> = {
   // 默认：红色粗体负号
-  percent: makePercentFormatter("redBold"),
-  fixed: makeFixedFormatter("redBold"),
+  percent: makePercentFormatter("default"),
+  fixed: makeFixedFormatter("default"),
+  // With symbols
+  percents: makePercentFormatter("symbol"),
+  fixedSymbol: makeFixedFormatter("symbol"),
 
   // 不做负号样式化（普通 -）
   percentNS: makePercentFormatter(null),
