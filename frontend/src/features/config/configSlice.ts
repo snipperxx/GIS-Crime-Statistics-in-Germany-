@@ -5,18 +5,20 @@ export type configSlice = {
 };
 
 const initialState: configSlice = {
-  showLine: false,
+  showLine: true,
 };
 const configSlice = createSlice({
   name: "utiils",
   initialState,
   reducers: {
-    setShowLine: (state, action: PayloadAction<boolean>) => {
+    setShowBoundary: (state, action: PayloadAction<boolean>) => {
       state.showLine = action.payload;
     },
   },
 });
-export const { setShowLine } = configSlice.actions;
+export const { setShowBoundary } = configSlice.actions;
 export default configSlice;
 export const selectPaletteRange = (state: { config: configSlice }) =>
+  state.config.showLine;
+export const selectShowBoundary = (state: { config: configSlice }) =>
   state.config.showLine;
