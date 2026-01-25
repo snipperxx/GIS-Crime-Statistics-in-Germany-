@@ -53,7 +53,10 @@ const PanelButton = ({
     // 用来防止父元素无法正常处理hover
     const [isHover, setIsHover] = useState<boolean>(false);
     const anchorRef = useRef<HTMLButtonElement | null>(null);
-    const [anchorRect, setAnchorRect] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+    type AnchorRect = { left: number; top: number; width: number; height: number };
+    const [anchorRect, setAnchorRect] = useState<AnchorRect | null>(null);
+    // Keep the latest rect in a ref to avoid stale-closure comparisons and extra re-renders.
+    const lastRectRef = useRef<AnchorRect | null>(null);
 
     const canUseDom = typeof window !== "undefined" && typeof document !== "undefined";
 
@@ -75,9 +78,16 @@ const PanelButton = ({
 
         const update = () => {
             const r = el.getBoundingClientRect();
-            if (r.left == anchorRect?.left && r.top == anchorRect?.top && r.width == anchorRect?.width && r.height == anchorRect?.height) return;
-            setAnchorRect({ left: r.left, top: r.top, width: r.width, height: r.height });
-            onAnchorRectChange?.(r);
+            const rect: AnchorRect = { left: r.left, top: r.top, width: r.width, height: r.height };
+
+            const last = lastRectRef.current;
+            if (last && rect.left === last.left && rect.top === last.top && rect.width === last.width && rect.height === last.height) {
+                return;
+            }
+
+            lastRectRef.current = rect;
+            setAnchorRect(rect);
+            onAnchorRectChange?.(rect);
         };
 
         update();
@@ -97,7 +107,7 @@ const PanelButton = ({
             window.removeEventListener("scroll", update, true);
             window.removeEventListener("resize", update);
         };
-    }, [usePortal, canUseDom, text, svg, className, disabled]);
+    }, [usePortal, canUseDom, onAnchorRectChange]);
 
     // Base styles: no background by default; hover shadow to stand out.
     const baseClassName = clsx(

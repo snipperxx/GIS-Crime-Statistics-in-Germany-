@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import clsx from "clsx";
 import Select from "../comps/Select";
-import { defaultMetricsValues, defaultMetricsOption } from "../utils/constants";
+import { defaultMetricsOption, defaultMetricsValues } from "../utils/constants";
 import { selectPaletteRange } from "../utils/utilsSlice";
 import {
     selectFilterValues,

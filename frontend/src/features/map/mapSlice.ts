@@ -147,7 +147,7 @@ const mapSlice = createSlice({
       if (index >= 0) {
         // Remove metric (but keep at least 2)
         if (currentMetrics.length > 2) {
-          state.comparisonMetrics = currentMetrics.filter(m => m !== metric);
+          state.comparisonMetrics = currentMetrics.filter((m) => m !== metric);
           state.sideBySideCount = state.comparisonMetrics.length;
         }
       } else {

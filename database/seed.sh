@@ -1,22 +1,37 @@
 #!/bin/sh
+set -e
 
-# 等待数据库启动
-pg_isready --dbname=geographic-information-systems --username=student && psql --dbname=geographic-information-systems --username=student --list
+# 等待数据库启动（循环直到可用）
+until pg_isready --dbname=geographic-information-systems --username=student; do
+  echo "Waiting for Postgres..."
+  sleep 1
+done
+
+psql --dbname=geographic-information-systems --username=student --list
+
+# 确保 PostGIS 扩展存在（写几何需要）
+psql --dbname=geographic-information-systems --username=student -c "CREATE EXTENSION IF NOT EXISTS postgis;"
 
 echo "---------------------------------------"
 echo "1. Importing Geometries"
 echo "---------------------------------------"
 
-# 导入 Kreis
+# 每次都先清空几何表，确保完全重建
+psql --dbname=geographic-information-systems --username=student <<EOF
+DROP TABLE IF EXISTS kreis_polygons CASCADE;
+DROP TABLE IF EXISTS state_polygons CASCADE;
+EOF
+
+# 导入 Kreis（ogr2ogr 会自动建表）
 /usr/bin/ogr2ogr -f "PostgreSQL" PG:"port=5432 dbname=geographic-information-systems user=student password=${POSTGRES_PASSWORD}" \
-    '/app_data/polygon_data/kreis_polygons.geojson' -nln kreis_polygons -overwrite
+    '/app_data/polygon_data/kreis_polygons.geojson' -nln kreis_polygons
 psql --dbname=geographic-information-systems --username=student -c "ALTER TABLE kreis_polygons RENAME COLUMN \"RS\" TO id;" || true
 psql --dbname=geographic-information-systems --username=student -c "ALTER TABLE kreis_polygons RENAME COLUMN \"ARS\" TO id;" || true
 psql --dbname=geographic-information-systems --username=student -c "ALTER TABLE kreis_polygons RENAME COLUMN \"GEN\" TO name;" || true
 
-# 导入 State
+# 导入 State（ogr2ogr 会自动建表）
 /usr/bin/ogr2ogr -f "PostgreSQL" PG:"port=5432 dbname=geographic-information-systems user=student password=${POSTGRES_PASSWORD}" \
-    '/app_data/polygon_data/state_polygons.geojson' -nln state_polygons -overwrite
+    '/app_data/polygon_data/state_polygons.geojson' -nln state_polygons
 psql --dbname=geographic-information-systems --username=student -c "ALTER TABLE state_polygons RENAME COLUMN \"ARS\" TO id;" || true
 psql --dbname=geographic-information-systems --username=student -c "ALTER TABLE state_polygons RENAME COLUMN \"GEN\" TO name;" || true
 

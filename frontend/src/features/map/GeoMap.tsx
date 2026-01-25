@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import "leaflet/dist/leaflet.css";
 
 import ControlPanel from "./ControlPanel";
-import { CrimeStatsDict, panelState, PropertiesType } from "../../types";
+import { CrimeStatsDict, evalVisible, panelState, PropertiesType } from "../../types";
 import DeckGL from '@deck.gl/react';
 import { GeoJsonLayer, PathLayer } from '@deck.gl/layers';
 import type { Feature, Geometry } from 'geojson';
@@ -42,6 +42,7 @@ import MapPanel from "./MapPanel";
 import TimelinePanel from "./TimelinePanel";
 import SideBySideControlPanel from "./SideBySideControlPanel";
 import { defaultMetricsValues } from "../utils/constants";
+import { selectShowBoundary } from "../config/configSlice";
 
 export default function GeoMap() {
   // Geo data storage
@@ -58,6 +59,7 @@ export default function GeoMap() {
   const isLoading = useAppSelector(selectIsLoading);
   const toolTipTemplate = useAppSelector(selectToolTipTemplate);
   const paletteRange = useAppSelector(selectPaletteRange);
+  const showBoundary = useAppSelector(selectShowBoundary);
   // We need to read it frequently, so I use the useRef here instead of use AppSelector directly.
   const toolTipTemplateRef = useRef(toolTipTemplate);
   // And use Effect to control update
@@ -233,6 +235,7 @@ export default function GeoMap() {
         getFillColor: [statsData, colorScales],
       },
     });
+    // if (!showBoundary) return [fillLayer];
     const outlineLayer = new PathLayer({
       id: 'geojson-outline',
       data: outlines,
@@ -244,14 +247,17 @@ export default function GeoMap() {
       getColor: [255, 255, 255, 255],
       // getWidth: 1
       widthUnits: "pixels",
-      visible: true
+      visible: showBoundary,
+      updateTriggers: {
+        evalVisible: showBoundary
+      }
 
     })
     return [
       fillLayer,
-      outlineLayer
+      outlineLayer,
     ];
-  }, [statsData, colorScales, outlines, sideBySideEnabled]);
+  }, [statsData, colorScales, outlines, sideBySideEnabled, showBoundary]);
 
 
   // Handle view state changes for single map

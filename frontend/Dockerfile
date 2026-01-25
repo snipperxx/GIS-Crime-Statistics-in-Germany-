@@ -5,7 +5,6 @@ WORKDIR /app
 # Copy the list of necessary dependencies
 # COPY package.json ./
 COPY package.json package-lock.json ./
-
 # Install dependencies
 # RUN yarn install
 RUN npm i
