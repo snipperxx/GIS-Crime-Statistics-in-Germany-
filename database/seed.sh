@@ -1,11 +1,7 @@
 #!/bin/sh
 set -e
 
-# 等待数据库启动（循环直到可用）
-until pg_isready --dbname=geographic-information-systems --username=student; do
-  echo "Waiting for Postgres..."
-  sleep 1
-done
+# Database is already started by entrypoint script when running in /docker-entrypoint-initdb.d
 
 psql --dbname=geographic-information-systems --username=student --list
 
