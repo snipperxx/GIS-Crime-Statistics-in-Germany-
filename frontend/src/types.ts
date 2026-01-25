@@ -20,7 +20,7 @@ export interface CrimeStats {
   // 额外信息 (用于 Tooltip)
   cases_total?: number; // 案件总数
   clearance_rate?: number; // 破案率
-  hz_per_100k?: number; // 每10万人案件数
+  cases_per_100k?: number; // 每10万人案件数
   state?: string; // 州名
   kreis_name?: string; // 区名
   value_current?: number; // 今年数值 (对比模式用)
@@ -158,6 +158,6 @@ export type LegendColors = { min: string; max: string; via: string };
 // Because single and compare mode are not uniformed, so we need to define it for both modes.
 // And we need a fallback default for didn't set metrics.
 export type toolTipTemplateType = {
-  single: { default: string; [key: string]: string };
-  compare: { default: string; [key: string]: string };
+  single: { default: string;[key: string]: string };
+  compare: { default: string;[key: string]: string };
 };

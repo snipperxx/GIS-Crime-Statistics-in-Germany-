@@ -10,6 +10,8 @@ export type ViewState = {
   longitude: number;
   latitude: number;
   zoom: number;
+  pitch: number;
+  bearing: number;
 };
 
 // Comparison modes for side-by-side
@@ -55,6 +57,8 @@ const initialState: MapState = {
     longitude: 10.4515,
     latitude: 51.1657,
     zoom: 6,
+    pitch: 0,
+    bearing: 0,
   },
   syncMaps: true,
   // Timeline animation
