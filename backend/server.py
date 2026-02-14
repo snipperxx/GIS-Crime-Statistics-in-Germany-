@@ -184,13 +184,24 @@ def metric_to_val_expr(metric: str) -> str:
     if metric == "clearance_rate":
         return "clearance_rate"
     if metric == "suspects_male_share":
-        return "suspects_male_share"
+        # Handle cases where column might be a Ratio (<10) instead of Percentage (>10)
+        # 1.78 Ratio -> 64% Male. 72.88 Percentage -> 72.88% Male.
+        return (
+            "CASE "
+            "  WHEN suspects_male_share IS NOT NULL AND suspects_male_share > 0 AND suspects_male_share < 5 "
+            "    THEN (suspects_male_share / (suspects_male_share + 1.0)) * 100 "
+            "  ELSE suspects_male_share "
+            "END"
+        )
     if metric == "gun_share":
         return "gun_share"
     if metric == "non_german_share":
+        # Try suspects_non_german (Count) first, then is_total (Count fallback)
+        # Note: CAST(is_total AS INT) might fail if boolean, but we need a fallback.
+        # Assuming suspects_non_german is correct 1st choice.
         return (
             "CASE WHEN suspects_total > 0 "
-            "THEN (CAST(suspects_non_german AS FLOAT) / suspects_total) * 100 "
+            "THEN (CAST(COALESCE(suspects_non_german, 0) AS FLOAT) / CAST(suspects_total AS FLOAT)) * 100 "
             "ELSE 0 END"
         )
     return "cases_per_100k"  # fallback
@@ -226,10 +237,13 @@ def get_map_data(
     val_expr = metric_to_val_expr(metric)
 
     # 3. 构建 SQL
+    name_select = "state_name as name," if level == "state" else ""
+
     if mode == "single":
         sql = text(f"""
             SELECT
                 {id_col} as id,
+                {name_select}
                 COALESCE({val_expr}, 0) as value,
                 cases_total,
                 clearance_rate
@@ -244,10 +258,13 @@ def get_map_data(
 
         v1 = add_prefix(val_expr, "t1")
         v2 = add_prefix(val_expr, "t2")
+        
+        name_select_t1 = "t1.state_name as name," if level == "state" else ""
 
         sql = text(f"""
             SELECT
                 t1.{id_col} as id,
+                {name_select_t1}
                 (COALESCE({v1}, 0) - COALESCE({v2}, 0)) as value,
                 {v1} as value_current,
                 {v2} as value_prev,
@@ -300,6 +317,9 @@ def post_map_data(body: MapDataRequest):
     year2 = body.year2
     crime = body.crime
     metric = body.metric
+    
+    # Debug print
+    print(f"POST /api/map-data: level={level}, mode={mode}, year1={year1}, metric={metric}")
 
     # 1. 确定表名
     if level == "state":
@@ -316,13 +336,19 @@ def post_map_data(body: MapDataRequest):
     # 数值标准化
     scale = metric_scale_factor(metric)
     # 3. 构建 SQL
+    # 3. 构建 SQL
+    name_select = "state_name as name," if level == "state" else ""
+    
     if mode == "single":
         sql = text(f"""
             SELECT
                 {id_col} as id,
+                {name_select}
                 COALESCE({val_expr}, 0) as value,
                 (CAST(COALESCE({val_expr}, 0) AS FLOAT) / {scale}) as value_n,
-                cases_total
+                cases_total,
+                cases_per_100k,
+                clearance_rate
             FROM {table_name}
             WHERE year = :year1 AND crime_code = :crime
         """)
@@ -334,10 +360,13 @@ def post_map_data(body: MapDataRequest):
 
         v1 = add_prefix(val_expr, "t1")
         v2 = add_prefix(val_expr, "t2")
+        
+        name_select_t1 = "t1.state_name as name," if level == "state" else ""
 
         sql = text(f"""
             SELECT
                 t1.{id_col} as id,
+                {name_select_t1}
                 (COALESCE({v1}, 0) - COALESCE({v2}, 0)) as value,
                 {v1} as value_current,
                 {v2} as value_prev,
@@ -345,6 +374,7 @@ def post_map_data(body: MapDataRequest):
                 (CAST(COALESCE({v1}, 0) AS FLOAT) / {scale}) as value_current_n,
                 (CAST(COALESCE({v2}, 0) AS FLOAT) / {scale}) as value_prev_n,
                 t1.cases_total,
+                t1.cases_per_100k,
                 t1.clearance_rate
             FROM {table_name} t1
             LEFT JOIN {table_name} t2
