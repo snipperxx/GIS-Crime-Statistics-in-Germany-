@@ -12,6 +12,7 @@ import PanelButton from "../comps/PanelButton";
 import { useRef, useState } from "react";
 import * as Dropdown from "@/features/comps/dropdown";
 import { selectShowBoundary, setShowBoundary } from "../config/configSlice";
+import { openModal } from "@/features/ui/uiSlice";
 // interface ControlPanelProps {
 //   // 状态值
 //   level: AggregationLevel;
@@ -117,7 +118,7 @@ const ControlPanel = ({ config, onValueChange, values, isLoading }: ControlPanel
                 <Dropdown.Separator />
                 <Dropdown.Item disabled>Disabled</Dropdown.Item> */}
                 <Dropdown.Separator />
-                <Dropdown.Item>More Settings</Dropdown.Item>
+                <Dropdown.Item onSelect={() => dispatch(openModal({ key: "configPanel" }))}>More Settings</Dropdown.Item>
               </Dropdown.Menu>
             </Dropdown.Popover>
           </Dropdown.Root>

@@ -1,5 +1,6 @@
 import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import GeoMap from "./features/map/GeoMap";
+import ConfigPanelModal from "./features/map/ConfigPanelModal";
 
 import { useAppSelector } from "./app/hooks";
 import { useMemo, CSSProperties, useEffect } from "react";
@@ -30,7 +31,12 @@ const App = () => {
         root.style.setProperty("--panel-hover-alpha", String(hoverTransparency));
     }, [transparency, hoverTransparency])
 
-    return (<QueryClientProvider client={queryClient}><GeoMap></GeoMap></QueryClientProvider>);
+    return (
+        <QueryClientProvider client={queryClient}>
+            <GeoMap />
+            <ConfigPanelModal />
+        </QueryClientProvider>
+    );
 }
 
 
