@@ -242,7 +242,7 @@ export default function Dashboard({ stateGeoData, kreisGeoData, crimeData, metri
 
 
             {/* </div> */}
-            <div className={clsx(showDashBoard ? "flex" : "hidden", "flex-col items-stretch max-w-xl px-4 h-full")}>
+            <div className={clsx(showDashBoard ? "flex" : "hidden", "flex-col items-stretch max-w-xl px-4 h-full min-w-[550px]")}>
                 <div className="flex flex-col gap-2 flex-shrink-0">
                     <div className="top-2 left-4 z-10 text-black">
                         <div className="font-bold">{title}</div>
