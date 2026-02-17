@@ -134,18 +134,26 @@ export const defaultTooltipTemplate = {
       <div class="text-sm text-gray-500">{year1}</div>
     </div>
 
-    <div class="flex flex-col gap-0.5 items-stretch w-full">
-    <div class="flex justify-between items-center">
+<div class="flex flex-col gap-0.5 items-stretch w-full">
+      <div class="flex justify-between items-center">
         <div class="font-semibold">View by:</div>
-        <div >{metric}</div>
+        <div>{metric}</div>
       </div>
       <div class="flex justify-between items-center">
         <div class="font-semibold">Cases Total:</div>
         <div class="text-amber-600">{cases_total}</div>
       </div>
       <div class="flex justify-between items-center">
-        <div class="font-semibold">Rate:</div>
-        <div class="text-gray-700">{value_n|percent}</div>
+        <div class="font-semibold">{year1} value:</div>
+        <div class="text-gray-700">{value_current|fixed:1}</div>
+      </div>
+      <div class="flex justify-between items-center">
+        <div class="font-semibold">{year2} value:</div>
+        <div class="text-gray-700">{value_prev|fixed:1}</div>
+      </div>
+      <div class="flex justify-between items-center">
+        <div class="font-semibold">Change:</div>
+        <div class="text-gray-700">{value_n|percents:1}</div>
       </div>
     </div>
 
@@ -158,18 +166,26 @@ export const defaultTooltipTemplate = {
       <div class="text-sm text-gray-500">{year1}-{year2}</div>
     </div>
 
-    <div class="flex flex-col gap-0.5 items-stretch w-full">
-    <div class="flex justify-between items-center">
+<div class="flex flex-col gap-0.5 items-stretch w-full">
+      <div class="flex justify-between items-center">
         <div class="font-semibold">View by:</div>
-        <div >{metric}</div>
+        <div>{metric}</div>
       </div>
       <div class="flex justify-between items-center">
         <div class="font-semibold">Cases Total:</div>
         <div class="text-amber-600">{cases_total}</div>
       </div>
       <div class="flex justify-between items-center">
-        <div class="font-semibold">Rate:</div>
-        <div class="text-gray-700">{value_n|percents}</div>
+        <div class="font-semibold">{year1} value:</div>
+        <div class="text-gray-700">{value_current|fixed:1}</div>
+      </div>
+      <div class="flex justify-between items-center">
+        <div class="font-semibold">{year2} value:</div>
+        <div class="text-gray-700">{value_prev|fixed:1}</div>
+      </div>
+      <div class="flex justify-between items-center">
+        <div class="font-semibold">Change:</div>
+        <div class="text-gray-700">{value_n|percents:1}</div>
       </div>
     </div>
 

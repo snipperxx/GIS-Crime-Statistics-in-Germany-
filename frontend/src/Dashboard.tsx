@@ -558,7 +558,7 @@ export default function Dashboard({ onBack }: DashboardProps) {
                         <div className="flex-1 overflow-y-auto p-2 flex flex-col gap-2">
                             <button
                                 onClick={() => {
-                                    dispatch(setFilterValues({ level: 'kreis', year: '2023', metric: 'cases_per_100k', mode: 'single' }));
+                                    dispatch(setFilterValues({ level: 'kreis', year1: '2023', metric: 'cases_per_100k', mode: 'single' }));
                                     setActiveFeatureId('01004'); // Neumünster
                                     dispatch(setViewState({ longitude: 9.9937, latitude: 54.0713, zoom: 8, pitch: 0, bearing: 0 }));
                                 }}
@@ -615,6 +615,36 @@ export default function Dashboard({ onBack }: DashboardProps) {
                                 <div className="font-semibold text-slate-800 group-hover:text-blue-700">5. The Rural Gun Belt</div>
                                 <div className="text-xs text-slate-500">Firearm distribution analysis</div>
                             </button>
+
+                            <button
+                                onClick={() => {
+                                    dispatch(setFilterValues({
+                                        level: 'state',
+                                        mode: 'compare',
+                                        year1: '2020',
+                                        year2: '2019',
+                                        metric: 'cases_per_100k',
+                                        crime: '899000'
+                                    }));
+                                    setActiveFeatureId(null);
+                                    dispatch(setViewState({ longitude: 10.4515, latitude: 51.1657, zoom: 5.5, pitch: 0, bearing: 0 }));
+                                }}
+                                className="text-left px-3 py-2 rounded hover:bg-blue-50 border border-transparent hover:border-blue-100 transition-colors text-sm group">
+                                <div className="font-semibold text-slate-800 group-hover:text-blue-700">6. COVID Crime Collapse</div>
+                                <div className="text-xs text-slate-500">How lockdowns reshaped crime across states</div>
+                            </button>
+
+                            <button
+                                onClick={() => {
+                                    dispatch(setFilterValues({ level: 'kreis', mode: 'compare', year1: '2016', year2: '2014', metric: 'cases_per_100k', crime: '725000' }));
+                                    setActiveFeatureId(null);
+                                    dispatch(setViewState({ longitude: 10.4515, latitude: 51.1657, zoom: 5.5, pitch: 0, bearing: 0 }));
+                                }}
+                                className="text-left px-3 py-2 rounded hover:bg-blue-50 border border-transparent hover:border-blue-100 transition-colors text-sm group">
+                                <div className="font-semibold text-slate-800 group-hover:text-blue-700">7. The Refugee Crisis Effect</div>
+                                <div className="text-xs text-slate-500">Immigration offences before & after 2015</div>
+                            </button>
+
                         </div>
                     </div>
                 </div>
