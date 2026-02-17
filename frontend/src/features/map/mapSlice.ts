@@ -38,6 +38,7 @@ export type MapState = {
   // Synchronized tooltip (for side-by-side mode)
   hoveredFeatureId: string | null;
   hoveredFeatureCoordinates: { x: number; y: number } | null;
+  hoveredMapId: string | null; // Track which map triggered the hover
   // Timeline animation
   isPlaying: boolean;
   animationSpeed: number; // ms between frames
@@ -67,6 +68,7 @@ const initialState: MapState = {
   // Synchronized tooltip
   hoveredFeatureId: null,
   hoveredFeatureCoordinates: null,
+  hoveredMapId: null,
   // Timeline animation
   isPlaying: false,
   animationSpeed: 1500, // 1.5 seconds
@@ -177,14 +179,17 @@ const mapSlice = createSlice({
       action: PayloadAction<{
         id: string | null;
         coordinates: { x: number; y: number } | null;
+        mapId?: string | null;
       }>,
     ) {
       state.hoveredFeatureId = action.payload.id;
       state.hoveredFeatureCoordinates = action.payload.coordinates;
+      state.hoveredMapId = action.payload.mapId ?? null;
     },
     clearHoveredFeature(state) {
       state.hoveredFeatureId = null;
       state.hoveredFeatureCoordinates = null;
+      state.hoveredMapId = null;
     },
     // Timeline animation actions
     setIsPlaying(state, action: PayloadAction<boolean>) {
@@ -246,6 +251,8 @@ export const selectHoveredFeatureId = (state: { filter: MapState }) =>
   state.filter.hoveredFeatureId;
 export const selectHoveredFeatureCoordinates = (state: { filter: MapState }) =>
   state.filter.hoveredFeatureCoordinates;
+export const selectHoveredMapId = (state: { filter: MapState }) =>
+  state.filter.hoveredMapId;
 export const selectIsPlaying = (state: { filter: MapState }) =>
   state.filter.isPlaying;
 export const selectAnimationSpeed = (state: { filter: MapState }) =>

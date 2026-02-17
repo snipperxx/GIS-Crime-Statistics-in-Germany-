@@ -38,6 +38,8 @@ import {
   selectComparisonMetrics,
   ComparisonMetric,
   selectHoveredFeatureId,
+  selectHoveredFeatureCoordinates,
+  selectHoveredMapId,
   setHoveredFeature,
   clearHoveredFeature,
 } from "@/features/map/mapSlice";
@@ -97,6 +99,12 @@ function SingleMapInSideBySide({
 }: SingleMapInSideBySideProps) {
   const level = (filterValues.level as string) || "kreis";
   const hoveredFeatureId = useAppSelector(selectHoveredFeatureId);
+  const hoveredFeatureCoordinates = useAppSelector(selectHoveredFeatureCoordinates);
+  const hoveredMapId = useAppSelector(selectHoveredMapId);
+  const sideBySideEnabled = useAppSelector(selectSideBySideEnabled);
+  const comparisonMode = useAppSelector(selectComparisonMode);
+  const paletteRange = useAppSelector(selectPaletteRange);
+  const toolTipTemplate = useAppSelector(selectToolTipTemplate);
 
   // Keep the query key stable & minimal (react-query uses deep queryKey identity).
   const yearFilterValues = useMemo(
@@ -203,6 +211,7 @@ function SingleMapInSideBySide({
                 coordinates: info.x !== undefined && info.y !== undefined
                   ? { x: info.x, y: info.y }
                   : null,
+                mapId: mapId,
               }),
             );
           }
@@ -213,6 +222,57 @@ function SingleMapInSideBySide({
     },
     [syncMaps, dispatch, level],
   );
+
+  // Helper function to create tooltip content from a feature
+  const createTooltipContent = useCallback((feature: Feature<Geometry, PropertiesType> | null) => {
+    if (!feature || !statsDataForYear || Object.keys(statsDataForYear).length === 0) return null;
+    
+    const { id, name } = feature.properties;
+    const stat = statsDataForYear?.[id];
+    if (!stat) return null;
+
+    const { mode, year2 } = filterValues;
+    let mode_template: { [key: string]: string } = {};
+    const templateMode = sideBySideEnabled ? "single" : mode;
+    mode_template = templateMode == "single" ? toolTipTemplate.single : toolTipTemplate.compare;
+    let template = mode_template[String(metric)] ?? mode_template.default ?? '';
+    
+    // In metrics mode, replace percent formatter with a custom formatter that multiplies by 100 but doesn't add %
+    let customFormatters: Record<string, any> = {};
+    if (sideBySideEnabled && comparisonMode === "metrics" && metric === "crime") {
+      // Replace {value_n|percent} with a custom formatter that multiplies by 100 but doesn't add %
+      template = template.replace(/\{value_n\|percent\}/g, '{value_n|metricsRate:2}');
+      customFormatters.metricsRate = (v: number, digits = 2) => {
+        const n = Number(v) * 100;
+        return Math.abs(n).toFixed(digits);
+      };
+    }
+    
+    const metricLabel = metric ? (defaultMetricsValues[metric as string] || metric) : '';
+    const html_template = substituteParams(template, {
+      ...stat,
+      name: name,
+      metric: metricLabel,
+      year1: String(year),
+      year2: String(year2 || year),
+      legendMax: paletteRange.max,
+      legendMin: paletteRange.min,
+      legendVia: paletteRange.via
+    }, customFormatters);
+
+    return {
+      html: html_template,
+      style: {
+        background: `rgba(255, 255, 255, calc(var(--panel-alpha) / 100))`,
+        'backdrop-filter': `blur(8px)`,
+        color: "black",
+        width: '310px',
+        boxShadow: `0px 1px 2px #a7a7a7`,
+        padding: '12px',
+      },
+      className: "rounded-xs"
+    };
+  }, [year, metric, statsDataForYear, filterValues, paletteRange, sideBySideEnabled, comparisonMode, toolTipTemplate]);
 
   // Create tooltip for this map - enhanced to show tooltip for synced hover
   const getTooltipForMap = useMemo(() => {
@@ -225,26 +285,63 @@ function SingleMapInSideBySide({
         if (result) return result;
       }
       
+      // If this map is not the hovered map and there's no direct hover,
+      // don't show DeckGL's native tooltip (let the custom tooltip component handle it)
+      // This prevents duplicate tooltips when mouse moves to another map
+      if (hoveredMapId && hoveredMapId !== mapId && !info.object) {
+        return null;
+      }
+      
       // If sync is enabled and there's a hovered feature from another map,
-      // check if the current mouse position is over the matching feature
-      if (syncMaps && hoveredFeatureId && geoData && statsDataForYear && statsDataForYear[hoveredFeatureId]) {
-        const feature = info.object as Feature<Geometry, PropertiesType> | null;
-        if (feature) {
-          const { id } = feature.properties;
+      // and this map is the hovered map, find the corresponding feature and show tooltip
+      // Note: For non-hovered maps, we use the custom tooltip component instead
+      if (syncMaps && hoveredFeatureId && hoveredMapId === mapId && geoData && statsDataForYear && statsDataForYear[hoveredFeatureId]) {
+        // Find the feature in geoData that matches hoveredFeatureId
+        const features = geoData?.features || geoData?.value?.features || [];
+        const matchingFeature = features.find((f: Feature<Geometry, PropertiesType>) => {
+          const { id } = f.properties;
           const normalizedId = id == null ? null : (level === "state"
             ? String(id).padStart(2, "0")
             : String(id).padStart(5, "0"));
-          
-          // If the current hover matches the synced feature ID, show tooltip
-          if (normalizedId === hoveredFeatureId) {
-            return baseTooltip(info);
-          }
+          return normalizedId === hoveredFeatureId;
+        });
+        
+        if (matchingFeature) {
+          // Create a synthetic PickingInfo with the matching feature
+          // Use current mouse position if available, otherwise use stored coordinates
+          const syntheticInfo: PickingInfo = {
+            ...info,
+            object: matchingFeature,
+            x: info.x !== undefined ? info.x : (hoveredFeatureCoordinates?.x ?? 0),
+            y: info.y !== undefined ? info.y : (hoveredFeatureCoordinates?.y ?? 0),
+          };
+          const result = baseTooltip(syntheticInfo);
+          if (result) return result;
         }
       }
       
       return null;
     };
-  }, [year, metric, statsDataForYear, createTooltipForYearAndMetric, syncMaps, hoveredFeatureId, level]);
+  }, [year, metric, statsDataForYear, createTooltipForYearAndMetric, syncMaps, hoveredFeatureId, hoveredFeatureCoordinates, hoveredMapId, mapId, geoData, level]);
+
+  // Find matching feature for synced tooltip
+  const syncedTooltipFeature = useMemo(() => {
+    if (!syncMaps || !hoveredFeatureId || !geoData) return null;
+    const features = geoData?.features || geoData?.value?.features || [];
+    return features.find((f: Feature<Geometry, PropertiesType>) => {
+      const { id } = f.properties;
+      const normalizedId = id == null ? null : (level === "state"
+        ? String(id).padStart(2, "0")
+        : String(id).padStart(5, "0"));
+      return normalizedId === hoveredFeatureId;
+    }) || null;
+  }, [syncMaps, hoveredFeatureId, geoData, level]);
+
+  // Get tooltip content for synced feature
+  const syncedTooltipContent = useMemo(() => {
+    if (!syncedTooltipFeature || !statsDataForYear || !statsDataForYear[hoveredFeatureId || '']) return null;
+    return createTooltipContent(syncedTooltipFeature);
+  }, [syncedTooltipFeature, statsDataForYear, hoveredFeatureId, createTooltipContent]);
 
   // View state - sync if enabled
   const deckViewState = useMemo(() => {
@@ -304,6 +401,26 @@ function SingleMapInSideBySide({
           <div className="bg-white/95 px-4 py-2 rounded-lg shadow-sm border border-slate-200 text-sm font-medium text-slate-700">
             {metric === "gdp" ? "GDP" : metric === "population" ? "Population" : metric}
           </div>
+        </div>
+      )}
+
+      {/* Custom tooltip for synced hover - only show on non-hovered maps */}
+      {syncMaps && hoveredFeatureId && hoveredMapId !== mapId && syncedTooltipContent && hoveredFeatureCoordinates && (
+        <div
+          className="absolute z-[1000] pointer-events-none"
+          style={{
+            left: `${hoveredFeatureCoordinates.x + 10}px`,
+            top: `${hoveredFeatureCoordinates.y + 10}px`,
+          }}
+        >
+          <div
+            className="rounded-xs"
+            style={{
+              ...syncedTooltipContent.style,
+              padding: '12px', // Add padding to match DeckGL's default tooltip
+            }}
+            dangerouslySetInnerHTML={{ __html: syncedTooltipContent.html }}
+          />
         </div>
       )}
 
@@ -588,7 +705,19 @@ export default function GeoMap() {
       // Always use single mode template in side-by-side mode
       const templateMode = sideBySideEnabled ? "single" : mode;
       mode_template = templateMode == "single" ? toolTipTemplateRef.current.single : toolTipTemplateRef.current.compare;
-      const template = mode_template[String(metric)] ?? mode_template.default ?? '';
+      let template = mode_template[String(metric)] ?? mode_template.default ?? '';
+      
+      // In metrics mode, replace percent formatter with a custom formatter that multiplies by 100 but doesn't add %
+      let customFormatters: Record<string, any> = {};
+      if (sideBySideEnabled && comparisonMode === "metrics" && metric === "crime") {
+        // Replace {value_n|percent} with a custom formatter that multiplies by 100 but doesn't add %
+        template = template.replace(/\{value_n\|percent\}/g, '{value_n|metricsRate:2}');
+        customFormatters.metricsRate = (v: number, digits = 2) => {
+          const n = Number(v) * 100;
+          return Math.abs(n).toFixed(digits);
+        };
+      }
+      
       const metricLabel = metric ? (defaultMetricsValues[metric as string] || metric) : '';
       const html_template = substituteParams(template, {
         ...stat,
@@ -599,7 +728,7 @@ export default function GeoMap() {
         legendMax: paletteRange.max,
         legendMin: paletteRange.min,
         legendVia: paletteRange.via
-      });
+      }, customFormatters);
 
       return {
         html: html_template,
@@ -609,11 +738,12 @@ export default function GeoMap() {
           color: "black",
           width: '310px',
           boxShadow: `0px 1px 2px #a7a7a7`,
+          padding: '12px',
         },
         className: "rounded-xs"
       };
     };
-  }, [filterValues, paletteRange, sideBySideEnabled]);
+  }, [filterValues, paletteRange, sideBySideEnabled, comparisonMode]);
 
   // Deck.gl layers.
   // GeoJSON layers
@@ -756,6 +886,7 @@ export default function GeoMap() {
         color: "black",
         width: '310px',
         boxShadow: `0px 1px 2px #a7a7a7`,
+        padding: '12px',
         // transition: "none"
       },
       className: "rounded-xs"
