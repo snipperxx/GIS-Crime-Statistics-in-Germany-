@@ -38,7 +38,7 @@ const App = () => {
             {/* <GeoMap /> */}
             <ConfigPanelModal />
             <GeoMap />
-            <Dashboard onBack={() => setShowDashboard(false)} />
+            {/* <Dashboard onBack={() => setShowDashboard(false)} /> */}
             {/* {showDashboard ? (
                 <Dashboard onBack={() => setShowDashboard(false)} />
             ) : (
