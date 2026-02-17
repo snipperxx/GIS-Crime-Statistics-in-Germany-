@@ -125,13 +125,63 @@ export const defaultPanelConfig: PanelFilterConfig = {
   ],
 };
 
-// Tooltip template default
+// Tooltip template default（single 模式不展示比较相关：无 Change、无 year2）
 export const defaultTooltipTemplate = {
   single: {
     default: `<div class="flex flex-col gap-2">
     <div class="flex justify-between items-center">
       <div class="font-bold text-lg">{name}</div>
-      <div class="text-sm text-gray-500">{year1}</div>
+      <div class="text-sm text-gray-500">Year: {year1}</div>
+    </div>
+
+    <div class="flex flex-col gap-0.5 items-stretch w-full">
+      <div class="flex justify-between items-center">
+        <div class="font-semibold">View by:</div>
+        <div>{metric}</div>
+      </div>
+      <div class="flex justify-between items-center">
+        <div class="font-semibold">Cases Total:</div>
+        <div class="text-amber-600">{cases_total}</div>
+      </div>
+       <div class="flex justify-between items-center">
+        <div class="font-semibold">Rate:</div>
+        <div class="text-gray-700">{value_n|percent}</div>
+      </div>
+
+    </div>
+
+  </div>`,
+    cases_per_100k: `
+      <div class="flex flex-col gap-2">
+      <div class="flex justify-between items-center">
+        <div class="font-bold text-lg">{name}</div>
+        <div class="text-sm text-gray-500">Year: {year1}</div>
+      </div>
+
+      <div class="flex flex-col gap-0.5 items-stretch w-full">
+        <div class="flex justify-between items-center">
+          <div class="font-semibold">View by:</div>
+          <div>{metric}</div>
+        </div>
+        <div class="flex justify-between items-center">
+          <div class="font-semibold">Cases Total:</div>
+          <div class="text-amber-600">{cases_total}</div>
+        </div>
+        <div class="flex justify-between items-center">
+          <div class="font-semibold">Value:</div>
+          <div class="text-gray-700">{value|fixed:1}</div>
+        </div>
+
+      </div>
+
+      </div>
+  `,
+  },
+  compare: {
+    default: `<div class="flex flex-col gap-2">
+    <div class="flex justify-between items-center">
+      <div class="font-bold text-lg">{name}</div>
+      <div class="text-sm text-gray-500">{year1}-{year2}</div>
     </div>
 
 <div class="flex flex-col gap-0.5 items-stretch w-full">
@@ -145,11 +195,11 @@ export const defaultTooltipTemplate = {
       </div>
       <div class="flex justify-between items-center">
         <div class="font-semibold">{year1} value:</div>
-        <div class="text-gray-700">{value_current|fixed:1}</div>
+        <div class="text-gray-700">{value_current|fixed:1}%</div>
       </div>
       <div class="flex justify-between items-center">
         <div class="font-semibold">{year2} value:</div>
-        <div class="text-gray-700">{value_prev|fixed:1}</div>
+        <div class="text-gray-700">{value_prev|fixed:1}%</div>
       </div>
       <div class="flex justify-between items-center">
         <div class="font-semibold">Change:</div>
@@ -158,9 +208,7 @@ export const defaultTooltipTemplate = {
     </div>
 
   </div>`,
-  },
-  compare: {
-    default: `<div class="flex flex-col gap-2">
+    cases_per_100k: `<div class="flex flex-col gap-2">
     <div class="flex justify-between items-center">
       <div class="font-bold text-lg">{name}</div>
       <div class="text-sm text-gray-500">{year1}-{year2}</div>

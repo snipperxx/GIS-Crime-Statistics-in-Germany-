@@ -348,6 +348,7 @@ export default function GeoMap() {
     // We need to substitute the params here...
     // console.log("stat", stat);
     const html_template = substituteParams(template, { ...stat, name: name, metric: defaultMetricsValues[metric as string], year1: String(year1), year2: String(year2), legendMax: paletteRange.max, legendMin: paletteRange.min, legendVia: paletteRange.via });
+    // console.log(String(metric))
     return {
       html: html_template,
       style: {
