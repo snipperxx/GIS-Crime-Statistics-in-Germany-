@@ -224,7 +224,7 @@ export default function Dashboard({ stateGeoData, kreisGeoData, crimeData, metri
         return cleared != null ? [createPieTrace(cleared, 'Solved', 'Unsolved', ['#2ca02c', '#d62728'], 'Clearance')] : null;
     }, [crimeData, metric, stat, nameMap]);
     return (
-        <div className={clsx('absolute flex flex-col panel top-4 right-4 z-[50] group items-end justify-start gap-0.5 panel-hover-self rounded-sm', "py-1 px-2", showDashBoard ? " bottom-4" : "")}>
+        <div className={clsx('absolute flex flex-col panel top-4 right-4 z-[50] group items-end justify-start gap-0.5 panel-hover-self rounded-sm', "py-1 px-2", showDashBoard ? " bottom-4 overflow-y-auto" : "")}>
             {/* Button */}
             {/* <div> */}
             <PanelButton
@@ -424,7 +424,7 @@ export default function Dashboard({ stateGeoData, kreisGeoData, crimeData, metri
                     )}
                     <div className="mt-2 pt-2 flex-1 min-h-0 flex flex-col">
                         <div className="top-2 left-4 z-10 text-black font-bold flex-shrink-0">Scenarios</div>
-                        <div className="flex flex-col gap-1.5 mt-1 overflow-y-auto flex-1 max-h-[80%]">
+                        <div className="flex flex-col gap-1.5 mt-1 overflow-y-auto flex-1 max-h-[300px]">
                             {SCENARIOS.map((s) => (
                                 <button
                                     key={s.title}
