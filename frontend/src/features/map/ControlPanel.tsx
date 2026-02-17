@@ -13,6 +13,7 @@ import { useRef, useState } from "react";
 import * as Dropdown from "@/features/comps/dropdown";
 import { selectShowBoundary, setShowBoundary } from "../config/configSlice";
 import { openModal } from "@/features/ui/uiSlice";
+import { crimeTree } from "@/crimeTree";
 // interface ControlPanelProps {
 //   // 状态值
 //   level: AggregationLevel;
@@ -75,10 +76,20 @@ const ControlPanel = ({ config, onValueChange, values, isLoading }: ControlPanel
     )
   }
   const getSelect = (c: PanelSelectConfig) => {
+    // Check if this is the crime type select and use tree mode
+    const isCrimeType = c.key === "crime";
     return (
       <div className="flex flex-col justify-between content-start gap-1" key={c.id}>
         <div className="text-sm font-semibold">{c.name}</div>
-        <Select defaultValue={values && values[c.key] ? String(values[c.key]) : ''} option={c.options} key={c.id} onSelect={(val: any) => dispatch(setFilterValues({ [c.key]: val }))}></Select>
+        <Select 
+          defaultValue={values && values[c.key] ? String(values[c.key]) : (isCrimeType ? '------' : '')} 
+          option={c.options} 
+          key={c.id} 
+          tree={isCrimeType}
+          treeData={isCrimeType ? crimeTree : undefined}
+          canInput={isCrimeType}
+          onSelect={(val: any) => dispatch(setFilterValues({ [c.key]: val }))}
+        />
       </div>
     )
   }

@@ -3,6 +3,7 @@ import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import clsx from "clsx";
 import Select from "../comps/Select";
 import { defaultMetricsOption, defaultMetricsValues } from "../utils/constants";
+import { crimeTree } from "@/crimeTree";
 import { selectPaletteRange } from "../utils/utilsSlice";
 import {
     selectFilterValues,
@@ -329,8 +330,11 @@ const SideBySideControlPanel = ({ isLoading = false }: SideBySideControlPanelPro
                 <div className="space-y-2">
                     <label className="text-xs font-bold text-slate-700">Crime Type</label>
                     <Select
-                        defaultValue={filterValues.crime as string || 'All'}
-                        option={[{ value: "All", label: "All Crimes" }]}
+                        defaultValue={filterValues.crime as string || '------'}
+                        option={[]}
+                        tree={true}
+                        treeData={crimeTree}
+                        canInput={true}
                         onSelect={(val: string) => handleFilterChange("crime", val)}
                     />
                 </div>
