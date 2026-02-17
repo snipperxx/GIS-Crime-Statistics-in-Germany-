@@ -2,6 +2,7 @@
 set -e
 # 作为容器主进程：先启动 Postgres，等就绪后再执行导入（实现每次启动都 seed）
 /usr/local/bin/docker-entrypoint.sh postgres &
+POSTGRES_PID=$!
 until pg_isready -U student -d geographic-information-systems; do sleep 1; done
 
 psql --dbname=geographic-information-systems --username=student --list
@@ -235,4 +236,4 @@ echo "Database seeding complete!"
 echo "---------------------------------------"
 
 # 用 exec 把当前进程替换为 Postgres，容器会一直运行且收到信号正确传给 postgres
-exec /usr/local/bin/docker-entrypoint.sh postgres
+wait $POSTGRES_PID
