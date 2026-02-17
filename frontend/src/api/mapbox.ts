@@ -100,7 +100,8 @@ const preprocessMetricData = (level: string, data: any[], valueKey: string): Cri
       id: data_id,
       value: val,
       value_n: val, // Normalized value (same for now, can add scaling later)
-      cases_total: val,
+      // Don't set cases_total for population and GDP as they don't have crime cases
+      cases_total: undefined,
     };
   });
   return dict;

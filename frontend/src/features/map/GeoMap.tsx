@@ -3,15 +3,15 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import "leaflet/dist/leaflet.css";
 
 import ControlPanel from "./ControlPanel";
-import { CrimeStatsDict, evalVisible, panelState, PropertiesType } from "../../types";
+import { CrimeStatsDict, panelState, PropertiesType } from "../../types";
 import DeckGL from '@deck.gl/react';
 import { GeoJsonLayer, PathLayer } from '@deck.gl/layers';
 import type { Feature, Geometry } from 'geojson';
 import type { PickingInfo, MapViewState } from '@deck.gl/core';
 import { TileLayer } from '@deck.gl/geo-layers';
 import { BitmapLayer } from '@deck.gl/layers';
-import { useGeoData, useStats } from "@/api/mapbox";
-import { calculateColorScale, toRgbaArray, toRgbaCss } from "@/features/utils/ColorUtils";
+import { useGeoData, useStats, useGdp, usePopulation } from "@/api/mapbox";
+import { calculateColorScale, toRgbaArray } from "@/features/utils/ColorUtils";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 // import { selectFilterConfig, selectFilterValues, selectIsLoading, setFilterValues, setIsLoading } from "@/features/map/mapSlice";
 import { selectPaletteRange, selectToolTipTemplate, setPaletteRange } from "../utils/utilsSlice";
@@ -36,15 +36,290 @@ import {
   selectComparisonMode,
   selectComparisonYear,
   selectComparisonMetrics,
+  ComparisonMetric,
+  selectHoveredFeatureId,
+  setHoveredFeature,
+  clearHoveredFeature,
 } from "@/features/map/mapSlice";
 // import { setPaletteRange } from "../utils/utilsSlice";
-import MapPanel from "./MapPanel";
 import TimelinePanel from "./TimelinePanel";
-import SideBySideControlPanel from "./SideBySideControlPanel";
 import { defaultMetricsValues } from "../utils/constants";
 import { selectShowBoundary } from "../config/configSlice";
 import Dashboard from "@/features/map/Dashboard";
 import { selectCurrentFeatureId, setCurrentFeatureId } from "../utils/session";
+
+type SingleMapInSideBySideProps = {
+  year: number;
+  metric: ComparisonMetric | string | null;
+  mapId: string;
+  showLabel: boolean;
+  filterValues: panelState;
+  geoData: any;
+  syncMaps: boolean;
+  viewState: { longitude: number; latitude: number; zoom: number };
+  dispatch: any;
+  createLayersForYearAndMetric: (
+    year: number,
+    metric: ComparisonMetric | string | null,
+    geoData: any,
+    statsDataForYear: CrimeStatsDict | null,
+    colorScalesForYear: any,
+    mapId: string
+  ) => any[];
+  createTooltipForYearAndMetric: (
+    year: number,
+    metric: ComparisonMetric | string | null,
+    statsDataForYear: CrimeStatsDict | null
+  ) => (info: PickingInfo) => any;
+};
+
+const DEFAULT_INITIAL_VIEW_STATE = {
+  longitude: 10.4515,
+  latitude: 51.1657,
+  zoom: 6,
+  pitch: 0,
+  bearing: 0,
+} as const;
+
+// NOTE: Defined at module scope to avoid remounting on each GeoMap render.
+function SingleMapInSideBySide({
+  year,
+  metric,
+  mapId,
+  showLabel,
+  filterValues,
+  geoData,
+  syncMaps,
+  viewState,
+  dispatch,
+  createLayersForYearAndMetric,
+  createTooltipForYearAndMetric,
+}: SingleMapInSideBySideProps) {
+  const level = (filterValues.level as string) || "kreis";
+  const hoveredFeatureId = useAppSelector(selectHoveredFeatureId);
+
+  // Keep the query key stable & minimal (react-query uses deep queryKey identity).
+  const yearFilterValues = useMemo(
+    (): panelState => ({
+      level: filterValues.level,
+      crime: filterValues.crime,
+      metric: (metric || filterValues.metric) as any,
+      year1: String(year),
+      mode: "single",
+    }),
+    [filterValues.level, filterValues.crime, filterValues.metric, metric, year],
+  );
+
+  // Fetch data based on metric type
+  const statsQ = useStats(yearFilterValues);
+  const gdpQ = useGdp(level, year, metric === "gdp");
+  const populationQ = usePopulation(level, year, metric === "population");
+
+  // Determine which data to use
+  const statsDataForYear = useMemo(() => {
+    if (metric === "gdp" && gdpQ.data) return gdpQ.data;
+    if (metric === "population" && populationQ.data) return populationQ.data;
+    if (statsQ.data) return statsQ.data;
+    return null;
+  }, [metric, statsQ.data, gdpQ.data, populationQ.data]);
+
+  // Calculate color scales for this year/metric
+  const colorScalesForYear = useMemo(() => {
+    if (!statsDataForYear) return null;
+    const filterForYear = {
+      level: filterValues.level,
+      crime: filterValues.crime,
+      metric: metric || filterValues.metric,
+      year1: String(year),
+      mode: "single",
+    };
+    return calculateColorScale(statsDataForYear, filterForYear as any);
+  }, [statsDataForYear, year, metric, filterValues.level, filterValues.crime, filterValues.metric]);
+
+  // Create basemap for this map instance
+  const basemapForMap = useMemo(
+    () =>
+      new TileLayer({
+        id: `basemap-${mapId}`,
+        data: [
+          "https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
+          "https://b.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
+          "https://c.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
+        ],
+        minZoom: 0,
+        maxZoom: 19,
+        tileSize: 256,
+        renderSubLayers: (props: any) => {
+          const { west, south, east, north } = props.tile.bbox;
+          return new BitmapLayer(props, {
+            data: undefined,
+            image: props.data,
+            bounds: [west, south, east, north],
+          });
+        },
+        pickable: false,
+        autoHighlight: false,
+      }),
+    [mapId],
+  );
+
+  // Create layers for this map
+  const layersForMap = useMemo(() => {
+    return createLayersForYearAndMetric(
+      year,
+      metric,
+      geoData,
+      statsDataForYear,
+      colorScalesForYear,
+      mapId,
+    );
+  }, [
+    year,
+    metric,
+    geoData,
+    statsDataForYear,
+    colorScalesForYear,
+    mapId,
+    createLayersForYearAndMetric,
+  ]);
+
+  // Handle hover events to sync tooltip across maps
+  const handleHover = useCallback(
+    (info: PickingInfo) => {
+      if (!syncMaps) return;
+      
+      if (info.object) {
+        const feature = info.object as Feature<Geometry, PropertiesType> | null;
+        if (feature) {
+          const { id } = feature.properties;
+          const normalizedId = id == null ? null : (level === "state"
+            ? String(id).padStart(2, "0")
+            : String(id).padStart(5, "0"));
+          
+          if (normalizedId) {
+            dispatch(
+              setHoveredFeature({
+                id: normalizedId,
+                coordinates: info.x !== undefined && info.y !== undefined
+                  ? { x: info.x, y: info.y }
+                  : null,
+              }),
+            );
+          }
+        }
+      } else {
+        dispatch(clearHoveredFeature());
+      }
+    },
+    [syncMaps, dispatch, level],
+  );
+
+  // Create tooltip for this map - enhanced to show tooltip for synced hover
+  const getTooltipForMap = useMemo(() => {
+    const baseTooltip = createTooltipForYearAndMetric(year, metric, statsDataForYear);
+    
+    return (info: PickingInfo) => {
+      // First, check if there's a direct hover on this map
+      if (info.object) {
+        const result = baseTooltip(info);
+        if (result) return result;
+      }
+      
+      // If sync is enabled and there's a hovered feature from another map,
+      // check if the current mouse position is over the matching feature
+      if (syncMaps && hoveredFeatureId && geoData && statsDataForYear && statsDataForYear[hoveredFeatureId]) {
+        const feature = info.object as Feature<Geometry, PropertiesType> | null;
+        if (feature) {
+          const { id } = feature.properties;
+          const normalizedId = id == null ? null : (level === "state"
+            ? String(id).padStart(2, "0")
+            : String(id).padStart(5, "0"));
+          
+          // If the current hover matches the synced feature ID, show tooltip
+          if (normalizedId === hoveredFeatureId) {
+            return baseTooltip(info);
+          }
+        }
+      }
+      
+      return null;
+    };
+  }, [year, metric, statsDataForYear, createTooltipForYearAndMetric, syncMaps, hoveredFeatureId, level]);
+
+  // View state - sync if enabled
+  const deckViewState = useMemo(() => {
+    if (!syncMaps) return undefined;
+    return {
+      longitude: viewState.longitude,
+      latitude: viewState.latitude,
+      zoom: viewState.zoom,
+      pitch: 0,
+      bearing: 0,
+    };
+  }, [syncMaps, viewState.longitude, viewState.latitude, viewState.zoom]);
+
+  const handleViewStateChangeForMap = useCallback(
+    (params: any) => {
+      if (!syncMaps) return;
+
+      // Only sync on user interaction; avoids mount/update feedback loops.
+      const interaction = params?.interactionState;
+      const isInteracting =
+        interaction?.isDragging ||
+        interaction?.isPanning ||
+        interaction?.isZooming ||
+        interaction?.isRotating;
+      if (!isInteracting) return;
+
+      const newViewState = params.viewState as MapViewState;
+      dispatch(
+        setViewState({
+          longitude: newViewState.longitude,
+          latitude: newViewState.latitude,
+          zoom: newViewState.zoom,
+          pitch: 0,
+          bearing: 0,
+        }),
+      );
+    },
+    [syncMaps, dispatch],
+  );
+
+  return (
+    <div className="relative h-full w-full">
+      {/* Year/Metric Label */}
+      {showLabel && (
+        <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-[1000]">
+          <div className="bg-white/95 px-4 py-2 rounded-lg shadow-sm border border-slate-200 text-sm font-medium text-slate-700">
+            {metric === "gdp"
+              ? `GDP ${year}`
+              : metric === "population"
+                ? `Population ${year}`
+                : `${year}`}
+          </div>
+        </div>
+      )}
+      {metric && !showLabel && (
+        <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-[1000]">
+          <div className="bg-white/95 px-4 py-2 rounded-lg shadow-sm border border-slate-200 text-sm font-medium text-slate-700">
+            {metric === "gdp" ? "GDP" : metric === "population" ? "Population" : metric}
+          </div>
+        </div>
+      )}
+
+      <DeckGL
+        initialViewState={!syncMaps ? DEFAULT_INITIAL_VIEW_STATE : undefined}
+        viewState={deckViewState}
+        onViewStateChange={handleViewStateChangeForMap}
+        onHover={handleHover}
+        controller={{ dragRotate: false, touchRotate: false }}
+        layers={[basemapForMap, ...layersForMap]}
+        getTooltip={getTooltipForMap}
+        useDevicePixels={false}
+      />
+    </div>
+  );
+}
 
 export default function GeoMap() {
   // Geo data storage
@@ -216,6 +491,130 @@ export default function GeoMap() {
     dispatch(setFilterValues(nextValues));
   }, [dispatch]);
 
+  // Unified function to create layers for a specific year and metric
+  const createLayersForYearAndMetric = useCallback((
+    _year: number,
+    _metric: ComparisonMetric | string | null,
+    geoData: any,
+    statsDataForYear: CrimeStatsDict | null,
+    colorScalesForYear: any,
+    mapId: string
+  ) => {
+    if (!geoData) return [];
+
+    const fillLayer = new GeoJsonLayer({
+      id: `geojson-${mapId}`,
+      data: geoData,
+      pickable: true,
+      autoHighlight: true,
+      selectedFeatureIndexes: geoData.value?.features?.length ? [0] : [],
+      filled: true,
+      stroked: false,
+      getLineColor: [255, 255, 255, 255],
+      lineWidthMinPixels: 1,
+      getFillColor: (feature: Feature<Geometry, PropertiesType>) => {
+        const rawId = feature.properties?.id;
+        const fid = rawId == null ? null : (filterValues?.level === "state"
+          ? String(rawId).padStart(2, "0")
+          : String(rawId).padStart(5, "0"));
+        if (currentFeatureId != null && fid != null && String(currentFeatureId) === String(fid)) {
+          return [255, 213, 79, 255]; // 选中高亮：琥珀色
+        }
+        if (!colorScalesForYear || !statsDataForYear) {
+          return [203, 213, 225, 255]; // #cbd5e1
+        }
+        if (typeof colorScalesForYear.scale === 'function') {
+          const color = colorScalesForYear.scale(Number(statsDataForYear[fid || '']?.value_n ?? 0));
+          return color ? toRgbaArray(color, 255) : [203, 213, 225, 255];
+        }
+        return [203, 213, 225, 255];
+      },
+      updateTriggers: {
+        getFillColor: [statsDataForYear, colorScalesForYear, currentFeatureId, filterValues?.level],
+      },
+      onClick: (info: any) => {
+        if (info.object) {
+          const rawId = info.object.properties?.id;
+          const id = rawId == null ? null : (filterValues?.level === "state"
+            ? String(rawId).padStart(2, "0")
+            : String(rawId).padStart(5, "0"));
+          const same = currentFeatureId != null && id != null && String(currentFeatureId) === String(id);
+          if (same) {
+            dispatch(setCurrentFeatureId(null));
+          } else {
+            dispatch(setCurrentFeatureId(id));
+          }
+        } else {
+          dispatch(setCurrentFeatureId(null));
+        }
+      },
+    });
+
+    const outlineLayer = new PathLayer({
+      id: `geojson-outline-${mapId}`,
+      data: outlines,
+      pickable: false,
+      getPath: (d) => d.path,
+      widthMinPixels: 1,
+      getColor: [255, 255, 255, 255],
+      widthUnits: "pixels",
+      visible: showBoundary,
+      updateTriggers: {
+        evalVisible: showBoundary
+      }
+    });
+
+    return [fillLayer, outlineLayer];
+  }, [filterValues?.level, currentFeatureId, outlines, showBoundary, dispatch]);
+
+  // Unified function to create tooltip for a specific year and metric
+  const createTooltipForYearAndMetric = useCallback((
+    year: number,
+    metric: ComparisonMetric | string | null,
+    statsDataForYear: CrimeStatsDict | null
+  ) => {
+    return (info: PickingInfo) => {
+      if (!info.object || !statsDataForYear || Object.keys(statsDataForYear).length === 0) return null;
+      const feature = info.object as Feature<Geometry, PropertiesType> | null;
+      if (!feature) return null;
+
+      const { id, name } = feature.properties;
+      const stat = statsDataForYear?.[id];
+
+      // In side-by-side mode, always use single mode template since each map is displayed independently
+      // Otherwise, use the mode from filterValues
+      const { mode, year2 } = filterValues;
+      let mode_template: { [key: string]: string } = {};
+      // Always use single mode template in side-by-side mode
+      const templateMode = sideBySideEnabled ? "single" : mode;
+      mode_template = templateMode == "single" ? toolTipTemplateRef.current.single : toolTipTemplateRef.current.compare;
+      const template = mode_template[String(metric)] ?? mode_template.default ?? '';
+      const metricLabel = metric ? (defaultMetricsValues[metric as string] || metric) : '';
+      const html_template = substituteParams(template, {
+        ...stat,
+        name: name,
+        metric: metricLabel,
+        year1: String(year),
+        year2: String(year2 || year),
+        legendMax: paletteRange.max,
+        legendMin: paletteRange.min,
+        legendVia: paletteRange.via
+      });
+
+      return {
+        html: html_template,
+        style: {
+          background: `rgba(255, 255, 255, calc(var(--panel-alpha) / 100))`,
+          'backdrop-filter': `blur(8px)`,
+          color: "black",
+          width: '310px',
+          boxShadow: `0px 1px 2px #a7a7a7`,
+        },
+        className: "rounded-xs"
+      };
+    };
+  }, [filterValues, paletteRange, sideBySideEnabled]);
+
   // Deck.gl layers.
   // GeoJSON layers
   const layers = useMemo(() => {
@@ -376,52 +775,66 @@ export default function GeoMap() {
     }
   }, []);
 
-  // Render Side-by-Side Mode
+  // Unified render - both modes use ControlPanel
+  const isMetricsMode = comparisonMode === "metrics";
+  const itemCount = isMetricsMode ? comparisonMetrics.length : sideBySideYears.length;
+  // console.log(comparisonMetrics.length);
+  // Side-by-side layout: sidebar + maps grid (avoid overlay)
   if (sideBySideEnabled) {
-    const isMetricsMode = comparisonMode === "metrics";
-    const itemCount = isMetricsMode ? comparisonMetrics.length : sideBySideYears.length;
-
     return (
       <div className="flex w-full h-screen overflow-hidden">
-        {/* Left: Fixed Control Panel */}
-        <SideBySideControlPanel isLoading={isLoading} />
+        {/* Left sidebar (no background; uses panel styles inside) */}
+        <div className="shrink-0 w-[380px] h-full overflow-y-auto">
+          <ControlPanel
+            isLoading={isLoading}
+            config={filterConfig}
+            values={filterValues}
+            onValueChange={changeFilter}
+          />
+        </div>
 
         {/* Right: Maps Area */}
         <div className="flex-1 relative">
-          {/* Maps Grid */}
           <div className={`grid ${getGridCols(itemCount)} h-full w-full`}>
             {isMetricsMode ? (
-              // METRICS MODE: Compare different metrics for the same year
               comparisonMetrics.map((metric, index) => (
                 <div
                   key={`map-panel-metric-${metric}`}
                   className="relative h-full border-r border-slate-200 last:border-r-0"
                 >
-                  <MapPanel
+                  <SingleMapInSideBySide
                     year={comparisonYear}
-                    geoData={geoData}
-                    filterValues={filterValues}
-                    showYearLabel={false}
-                    syncMaps={syncMaps}
+                    metric={metric}
                     mapId={`sbs-metric-${index}`}
-                    comparisonMetric={metric}
+                    showLabel={false}
+                    filterValues={filterValues}
+                    geoData={geoData}
+                    syncMaps={syncMaps}
+                    viewState={viewState}
+                    dispatch={dispatch}
+                    createLayersForYearAndMetric={createLayersForYearAndMetric}
+                    createTooltipForYearAndMetric={createTooltipForYearAndMetric}
                   />
                 </div>
               ))
             ) : (
-              // YEARS MODE: Compare same metric across different years
               sideBySideYears.map((year: number, index: number) => (
                 <div
                   key={`map-panel-year-${year}`}
                   className="relative h-full border-r border-slate-200 last:border-r-0"
                 >
-                  <MapPanel
+                  <SingleMapInSideBySide
                     year={year}
-                    geoData={geoData}
-                    filterValues={filterValues}
-                    showYearLabel={true}
-                    syncMaps={syncMaps}
+                    metric={filterValues.metric as string}
                     mapId={`sbs-${index}`}
+                    showLabel={true}
+                    filterValues={filterValues}
+                    geoData={geoData}
+                    syncMaps={syncMaps}
+                    viewState={viewState}
+                    dispatch={dispatch}
+                    createLayersForYearAndMetric={createLayersForYearAndMetric}
+                    createTooltipForYearAndMetric={createTooltipForYearAndMetric}
                   />
                 </div>
               ))
@@ -432,10 +845,9 @@ export default function GeoMap() {
     );
   }
 
-  // Render Single Map Mode
   return (
     <div className="relative w-full h-screen overflow-hidden">
-      {/* Control Panel - Floating on the left */}
+      {/* Control Panel - floating on top in single mode */}
       <div className="absolute top-4 left-4 z-[50]">
         <ControlPanel
           isLoading={isLoading}
@@ -445,6 +857,7 @@ export default function GeoMap() {
         />
       </div>
 
+      {/* Maps Area */}
       {/* Loading Overlay */}
       {isLoading && (
         <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-[1000] bg-white px-6 py-4 rounded-lg shadow-xl flex items-center gap-3 border border-slate-100">

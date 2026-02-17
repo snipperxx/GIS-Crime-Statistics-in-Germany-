@@ -35,6 +35,9 @@ export type MapState = {
   // Synchronized view state
   viewState: ViewState;
   syncMaps: boolean;
+  // Synchronized tooltip (for side-by-side mode)
+  hoveredFeatureId: string | null;
+  hoveredFeatureCoordinates: { x: number; y: number } | null;
   // Timeline animation
   isPlaying: boolean;
   animationSpeed: number; // ms between frames
@@ -61,6 +64,9 @@ const initialState: MapState = {
     bearing: 0,
   },
   syncMaps: true,
+  // Synchronized tooltip
+  hoveredFeatureId: null,
+  hoveredFeatureCoordinates: null,
   // Timeline animation
   isPlaying: false,
   animationSpeed: 1500, // 1.5 seconds
@@ -165,6 +171,21 @@ const mapSlice = createSlice({
     setSyncMaps(state, action: PayloadAction<boolean>) {
       state.syncMaps = action.payload;
     },
+    // Synchronized tooltip actions
+    setHoveredFeature(
+      state,
+      action: PayloadAction<{
+        id: string | null;
+        coordinates: { x: number; y: number } | null;
+      }>,
+    ) {
+      state.hoveredFeatureId = action.payload.id;
+      state.hoveredFeatureCoordinates = action.payload.coordinates;
+    },
+    clearHoveredFeature(state) {
+      state.hoveredFeatureId = null;
+      state.hoveredFeatureCoordinates = null;
+    },
     // Timeline animation actions
     setIsPlaying(state, action: PayloadAction<boolean>) {
       state.isPlaying = action.payload;
@@ -191,6 +212,8 @@ export const {
   toggleComparisonMetric,
   setViewState,
   setSyncMaps,
+  setHoveredFeature,
+  clearHoveredFeature,
   setIsPlaying,
   setAnimationSpeed,
 } = mapSlice.actions;
@@ -219,6 +242,10 @@ export const selectViewState = (state: { filter: MapState }) =>
   state.filter.viewState;
 export const selectSyncMaps = (state: { filter: MapState }) =>
   state.filter.syncMaps;
+export const selectHoveredFeatureId = (state: { filter: MapState }) =>
+  state.filter.hoveredFeatureId;
+export const selectHoveredFeatureCoordinates = (state: { filter: MapState }) =>
+  state.filter.hoveredFeatureCoordinates;
 export const selectIsPlaying = (state: { filter: MapState }) =>
   state.filter.isPlaying;
 export const selectAnimationSpeed = (state: { filter: MapState }) =>

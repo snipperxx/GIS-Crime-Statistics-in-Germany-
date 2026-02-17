@@ -257,11 +257,11 @@ export const calculateColorScale = (
     const maxVal = Math.max(...values) || 0.1;
     // 不同的key给不同的颜色区间key
     // Give different color ranges for different keys.
-    if (metric === "clearance_rate")
-      func = d3Scale.scaleSequential(interpolateGreens).domain([0, maxVal]); // 破案率用绿色
-    else if (metric === "suspects_male_share")
-      func = d3Scale.scaleSequential(interpolateBlues).domain([0, maxVal]); // 男性比例用蓝色
-    else func = d3Scale.scaleSequential(interpolateReds).domain([0, maxVal]);
+    if (metric === "clearance_rate" || metric === "gdp")
+      func = d3Scale.scaleSequential(interpolateGreens).domain([0, maxVal]); // 破案率和GDP用绿色
+    else if (metric === "suspects_male_share" || metric === "population")
+      func = d3Scale.scaleSequential(interpolateBlues).domain([0, maxVal]); // 男性比例和人口用蓝色
+    else func = d3Scale.scaleSequential(interpolateReds).domain([0, maxVal]); // 犯罪率等用红色
     legendColors = {
       min: func(0),
       via: "",
