@@ -8,6 +8,24 @@ import PanelButton from '../comps/PanelButton';
 import { CrimeStatsDict } from '@/types';
 import { getPlotlyKdeTraces } from '../utils/kdeExample';
 import { defaultMetricsValues } from '../utils/constants';
+
+type ScenarioViewState = { longitude: number; latitude: number; zoom: number; pitch: number; bearing: number };
+const SCENARIOS: Array<{
+    title: string;
+    subtitle: string;
+    filterValues: Record<string, string>;
+    featureId: string | null;
+    viewState: ScenarioViewState;
+}> = [
+        { title: '1. Neumünster - The Outlier', subtitle: 'How policy impacts local crime stats', filterValues: { level: 'kreis', year1: '2023', metric: 'cases_per_100k', mode: 'single', crime: 'All' }, featureId: '01004', viewState: { longitude: 9.9937, latitude: 54.0713, zoom: 8, pitch: 0, bearing: 0 } },
+        { title: '2. East-West Persistence', subtitle: 'The invisible border after 35 years', filterValues: { level: 'kreis', mode: 'compare', year1: '2023', year2: '2016', metric: 'cases_per_100k', crime: 'All' }, featureId: null, viewState: { longitude: 10.4515, latitude: 51.1657, zoom: 6, pitch: 0, bearing: 0 } },
+        { title: '3. Wolfsburg Paradox', subtitle: 'Wealthy region with high crime rates', filterValues: { level: 'kreis', year1: '2023', metric: 'cases_per_100k', mode: 'single', crime: 'All' }, featureId: '03103', viewState: { longitude: 10.7930, latitude: 52.4227, zoom: 9, pitch: 0, bearing: 0 } },
+        { title: '4. Bavaria vs Berlin', subtitle: 'Governance & culture impact', filterValues: { level: 'state', year1: '2023', metric: 'cases_per_100k', mode: 'single', crime: 'All' }, featureId: null, viewState: { longitude: 10.4515, latitude: 51.1657, zoom: 5.5, pitch: 0, bearing: 0 } },
+        { title: '5. The Rural Gun Belt', subtitle: 'Firearm distribution analysis', filterValues: { level: 'kreis', year1: '2023', metric: 'gun_share', mode: 'single', crime: 'All' }, featureId: null, viewState: { longitude: 10.4515, latitude: 51.1657, zoom: 6, pitch: 0, bearing: 0 } },
+        { title: '6. COVID Crime Collapse', subtitle: 'How lockdowns reshaped crime across states', filterValues: { level: 'state', mode: 'compare', year1: '2020', year2: '2019', metric: 'cases_per_100k', crime: '899000' }, featureId: null, viewState: { longitude: 10.4515, latitude: 51.1657, zoom: 5.5, pitch: 0, bearing: 0 } },
+        { title: '7. The Refugee Crisis Effect', subtitle: 'Immigration offences before & after 2015', filterValues: { level: 'kreis', mode: 'compare', year1: '2016', year2: '2014', metric: 'cases_per_100k', crime: '725000' }, featureId: null, viewState: { longitude: 10.4515, latitude: 51.1657, zoom: 5.5, pitch: 0, bearing: 0 } },
+    ];
+
 interface DashboardProps {
     stateGeoData: any;
     kreisGeoData: any;
@@ -206,7 +224,7 @@ export default function Dashboard({ stateGeoData, kreisGeoData, crimeData, metri
         return cleared != null ? [createPieTrace(cleared, 'Solved', 'Unsolved', ['#2ca02c', '#d62728'], 'Clearance')] : null;
     }, [crimeData, metric, stat, nameMap]);
     return (
-        <div className={clsx('absolute flex flex-col panel top-4 right-4 z-[50] group items-end justify-between gap-0.5 panel-hover-self rounded-sm', "py-1 px-2")}>
+        <div className={clsx('absolute flex flex-col panel top-4 right-4 z-[50] group items-end justify-start gap-0.5 panel-hover-self rounded-sm', "py-1 px-2", showDashBoard ? " bottom-4" : "")}>
             {/* Button */}
             {/* <div> */}
             <PanelButton
@@ -224,9 +242,9 @@ export default function Dashboard({ stateGeoData, kreisGeoData, crimeData, metri
 
 
             {/* </div> */}
-            <div className={clsx(showDashBoard ? "block" : "hidden", "flex flex-col justify-between items-stretch max-w-xl px-4")}>
-                <div className="flex-1 overflow-hidden flex flex-col justify-between gap-2">
-                    <div className="top-2 left-4 z-10 text-slate-700">
+            <div className={clsx(showDashBoard ? "flex" : "hidden", "flex-col items-stretch max-w-xl px-4 h-full")}>
+                <div className="flex flex-col gap-2 flex-shrink-0">
+                    <div className="top-2 left-4 z-10 text-black">
                         <div className="font-bold">{title}</div>
                     </div>
                     {plotData1.length > 0 ? (
@@ -273,7 +291,7 @@ export default function Dashboard({ stateGeoData, kreisGeoData, crimeData, metri
                     )}
                     {secondChart && secondChart.kind === 'top10' && (
                         <>
-                            <div className="top-2 left-4 z-10 text-slate-700 font-bold">Top 10 regions</div>
+                            <div className="top-2 left-4 z-10 text-black font-bold">Top 10 regions</div>
                             <Plot
                                 data={[secondChart.data]}
                                 layout={{
@@ -295,9 +313,9 @@ export default function Dashboard({ stateGeoData, kreisGeoData, crimeData, metri
                                 style={{ width: '100%', height: 220 }}
                                 config={{ displayModeBar: false }}
                             />
-                            <div className="top-2 left-4 z-10 text-slate-700 font-bold">Details (all regions)</div>
+                            <div className="top-2 left-4 z-10 text-black font-bold">Details (all regions)</div>
                             <div className="flex gap-3 items-start pb-2">
-                                <div className="text-xs text-slate-600 space-y-1 flex-1 min-w-0">
+                                <div className="text-xs text-blackspace-y-1 flex-1 min-w-0">
                                     {secondChart.aggregateDetails.cases_total != null && secondChart.aggregateDetails.cases_total > 0 && (
                                         <div>Cases total (sum): <span className="font-medium">{Number(secondChart.aggregateDetails.cases_total).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span></div>
                                     )}
@@ -319,9 +337,16 @@ export default function Dashboard({ stateGeoData, kreisGeoData, crimeData, metri
                                     <div className="shrink-0" style={{ width: 150, height: 150 }}>
                                         <Plot
                                             data={pieData}
-                                            layout={{ margin: { t: 0, r: 0, b: 0, l: 0 }, showlegend: false, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)' }}
+                                            layout={{
+                                                width: 150,
+                                                height: 150,
+                                                margin: { t: 0, r: 0, b: 0, l: 0 },
+                                                showlegend: false,
+                                                paper_bgcolor: 'rgba(0,0,0,0)',
+                                                plot_bgcolor: 'rgba(0,0,0,0)',
+                                            }}
                                             config={{ displayModeBar: false }}
-                                            style={{ width: '90%', height: '90%' }}
+                                            style={{ width: 150, height: 150 }}
                                             useResizeHandler={true}
                                         />
                                     </div>
@@ -331,7 +356,7 @@ export default function Dashboard({ stateGeoData, kreisGeoData, crimeData, metri
                     )}
                     {secondChart && secondChart.kind === 'region' && (
                         <>
-                            <div className="top-2 left-4 z-10 text-slate-700"> <div className="font-bold">Cases total vs Cases per 100k</div></div>
+                            <div className="top-2 left-4 z-10 text-black"> <div className="font-bold">Cases total vs Cases per 100k</div></div>
                             {secondChart.scatterData ? (
                                 <Plot
                                     data={[
@@ -356,9 +381,9 @@ export default function Dashboard({ stateGeoData, kreisGeoData, crimeData, metri
                             ) : (
                                 <div className="text-slate-500 text-xs py-2">Not enough data for scatter</div>
                             )}
-                            <div className="font-semibold text-slate-700 mt-2 text-bold">Details</div>
+                            <div className="top-2 left-4 z-10 text-black font-bold">Details</div>
                             <div className="flex gap-3 items-start pb-2">
-                                <div className="text-xs text-slate-600 space-y-1 flex-1 min-w-0">
+                                <div className="text-xs text-blackspace-y-1 flex-1 min-w-0">
                                     {secondChart.details.cases_total != null && (
                                         <div>Cases total: <span className="font-medium">{Number(secondChart.details.cases_total).toLocaleString()}</span></div>
                                     )}
@@ -380,9 +405,16 @@ export default function Dashboard({ stateGeoData, kreisGeoData, crimeData, metri
                                     <div className="shrink-0" style={{ width: 150, height: 150 }}>
                                         <Plot
                                             data={pieData}
-                                            layout={{ margin: { t: 0, r: 0, b: 0, l: 0 }, showlegend: false, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)' }}
+                                            layout={{
+                                                width: 150,
+                                                height: 150,
+                                                margin: { t: 0, r: 0, b: 0, l: 0 },
+                                                showlegend: false,
+                                                paper_bgcolor: 'rgba(0,0,0,0)',
+                                                plot_bgcolor: 'rgba(0,0,0,0)',
+                                            }}
                                             config={{ displayModeBar: false }}
-                                            style={{ width: '90%', height: '90%' }}
+                                            style={{ width: 150, height: 150 }}
                                             useResizeHandler={true}
                                         />
                                     </div>
@@ -390,93 +422,24 @@ export default function Dashboard({ stateGeoData, kreisGeoData, crimeData, metri
                             </div>
                         </>
                     )}
-                    <div className="border-t border-slate-200 mt-2 pt-2">
-                        <div className="top-2 left-4 z-10 text-slate-700 font-bold">Scenarios</div>
-                        <div className="flex flex-col gap-1.5 mt-1 max-h-48 overflow-y-auto">
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    dispatch(setFilterValues({ level: 'kreis', year1: '2023', metric: 'cases_per_100k', mode: 'single', crime: 'All' }));
-                                    dispatch(setCurrentFeatureId('01004'));
-                                    dispatch(setViewState({ longitude: 9.9937, latitude: 54.0713, zoom: 8, pitch: 0, bearing: 0 }));
-                                }}
-                                className="text-left px-2 py-1.5 rounded hover:bg-blue-50 border border-transparent hover:border-blue-100 transition-colors text-sm group"
-                            >
-                                <div className="font-semibold text-slate-800 group-hover:text-blue-700">1. Neumünster - The Outlier</div>
-                                <div className="text-xs text-slate-500">How policy impacts local crime stats</div>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    dispatch(setFilterValues({ level: 'kreis', mode: 'compare', year1: '2023', year2: '2016', metric: 'cases_per_100k', crime: 'All' }));
-                                    dispatch(setCurrentFeatureId(null));
-                                    dispatch(setViewState({ longitude: 10.4515, latitude: 51.1657, zoom: 6, pitch: 0, bearing: 0 }));
-                                }}
-                                className="text-left px-2 py-1.5 rounded hover:bg-blue-50 border border-transparent hover:border-blue-100 transition-colors text-sm group"
-                            >
-                                <div className="font-semibold text-slate-800 group-hover:text-blue-700">2. East-West Persistence</div>
-                                <div className="text-xs text-slate-500">The invisible border after 35 years</div>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    dispatch(setFilterValues({ level: 'kreis', year1: '2023', metric: 'cases_per_100k', mode: 'single', crime: 'All' }));
-                                    dispatch(setCurrentFeatureId('03103'));
-                                    dispatch(setViewState({ longitude: 10.7930, latitude: 52.4227, zoom: 9, pitch: 0, bearing: 0 }));
-                                }}
-                                className="text-left px-2 py-1.5 rounded hover:bg-blue-50 border border-transparent hover:border-blue-100 transition-colors text-sm group"
-                            >
-                                <div className="font-semibold text-slate-800 group-hover:text-blue-700">3. Wolfsburg Paradox</div>
-                                <div className="text-xs text-slate-500">Wealthy region with high crime rates</div>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    dispatch(setFilterValues({ level: 'state', year1: '2023', metric: 'cases_per_100k', mode: 'single', crime: 'All' }));
-                                    dispatch(setCurrentFeatureId(null));
-                                    dispatch(setViewState({ longitude: 10.4515, latitude: 51.1657, zoom: 5.5, pitch: 0, bearing: 0 }));
-                                }}
-                                className="text-left px-2 py-1.5 rounded hover:bg-blue-50 border border-transparent hover:border-blue-100 transition-colors text-sm group"
-                            >
-                                <div className="font-semibold text-slate-800 group-hover:text-blue-700">4. Bavaria vs Berlin</div>
-                                <div className="text-xs text-slate-500">Governance & culture impact</div>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    dispatch(setFilterValues({ level: 'kreis', year1: '2023', metric: 'gun_share', mode: 'single', crime: 'All' }));
-                                    dispatch(setCurrentFeatureId(null));
-                                    dispatch(setViewState({ longitude: 10.4515, latitude: 51.1657, zoom: 6, pitch: 0, bearing: 0 }));
-                                }}
-                                className="text-left px-2 py-1.5 rounded hover:bg-blue-50 border border-transparent hover:border-blue-100 transition-colors text-sm group"
-                            >
-                                <div className="font-semibold text-slate-800 group-hover:text-blue-700">5. The Rural Gun Belt</div>
-                                <div className="text-xs text-slate-500">Firearm distribution analysis</div>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    dispatch(setFilterValues({ level: 'state', mode: 'compare', year1: '2020', year2: '2019', metric: 'cases_per_100k', crime: '899000' }));
-                                    dispatch(setCurrentFeatureId(null));
-                                    dispatch(setViewState({ longitude: 10.4515, latitude: 51.1657, zoom: 5.5, pitch: 0, bearing: 0 }));
-                                }}
-                                className="text-left px-2 py-1.5 rounded hover:bg-blue-50 border border-transparent hover:border-blue-100 transition-colors text-sm group"
-                            >
-                                <div className="font-semibold text-slate-800 group-hover:text-blue-700">6. COVID Crime Collapse</div>
-                                <div className="text-xs text-slate-500">How lockdowns reshaped crime across states</div>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    dispatch(setFilterValues({ level: 'kreis', mode: 'compare', year1: '2016', year2: '2014', metric: 'cases_per_100k', crime: '725000' }));
-                                    dispatch(setCurrentFeatureId(null));
-                                    dispatch(setViewState({ longitude: 10.4515, latitude: 51.1657, zoom: 5.5, pitch: 0, bearing: 0 }));
-                                }}
-                                className="text-left px-2 py-1.5 rounded hover:bg-blue-50 border border-transparent hover:border-blue-100 transition-colors text-sm group"
-                            >
-                                <div className="font-semibold text-slate-800 group-hover:text-blue-700">7. The Refugee Crisis Effect</div>
-                                <div className="text-xs text-slate-500">Immigration offences before & after 2015</div>
-                            </button>
+                    <div className="mt-2 pt-2 flex-1 min-h-0 flex flex-col">
+                        <div className="top-2 left-4 z-10 text-black font-bold flex-shrink-0">Scenarios</div>
+                        <div className="flex flex-col gap-1.5 mt-1 overflow-y-auto flex-1 max-h-[80%]">
+                            {SCENARIOS.map((s) => (
+                                <button
+                                    key={s.title}
+                                    type="button"
+                                    onClick={() => {
+                                        dispatch(setFilterValues(s.filterValues));
+                                        dispatch(setCurrentFeatureId(s.featureId));
+                                        dispatch(setViewState(s.viewState));
+                                    }}
+                                    className="text-left px-2 py-1.5 rounded hover:bg-blue-50 border border-transparent hover:border-blue-100 transition-colors text-sm group"
+                                >
+                                    <div className="font-semibold text-slate-800">{s.title}</div>
+                                    <div className="text-xs text-slate-500">{s.subtitle}</div>
+                                </button>
+                            ))}
                         </div>
                     </div>
                 </div>
