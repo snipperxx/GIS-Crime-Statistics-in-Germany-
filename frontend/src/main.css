@@ -39,4 +39,10 @@
   }
 
   .panel:has([aria-expanded='true'])+& {}
+
+  .panel.panel-hover-self:hover {
+    @media (hover: hover) {
+      background: rgba(255, 255, 255, calc(var(--panel-hover-alpha) / 100));
+    }
+  }
 }

@@ -90,7 +90,7 @@ export const tooltipNegStyles: Record<string, NegStyle> = {
 
 // ===== formatter factories =====
 function makePercentFormatter(negStyleKey: string | null): HtmlFormatter {
-  return (v, digits = 0) => {
+  return (v, digits = 2) => {
     const n = avoidNegZero(Number(v) * 100, digits);
     const abs = Math.abs(n).toFixed(digits);
     const isNeg = n < 0;

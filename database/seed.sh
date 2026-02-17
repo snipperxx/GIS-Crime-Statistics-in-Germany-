@@ -1,12 +1,13 @@
 #!/bin/sh
 set -e
-
-# Database is already started by entrypoint script when running in /docker-entrypoint-initdb.d
+# 作为容器主进程：先启动 Postgres，等就绪后再执行导入（实现每次启动都 seed）
+/usr/local/bin/docker-entrypoint.sh postgres &
+until pg_isready -U student -d geographic-information-systems; do sleep 1; done
 
 psql --dbname=geographic-information-systems --username=student --list
 
-# 确保 PostGIS 扩展存在（写几何需要）
-psql --dbname=geographic-information-systems --username=student -c "CREATE EXTENSION IF NOT EXISTS postgis;"
+# 确保 PostGIS 扩展存在（镜像可能已创建，忽略重复错误）
+psql --dbname=geographic-information-systems --username=student -c "CREATE EXTENSION IF NOT EXISTS postgis;" || true
 
 echo "---------------------------------------"
 echo "1. Importing Geometries"
@@ -19,17 +20,11 @@ DROP TABLE IF EXISTS state_polygons CASCADE;
 EOF
 
 # 导入 Kreis（ogr2ogr 会自动建表）
+# GeoJSON 里已是 id/name，无需 RENAME
 /usr/bin/ogr2ogr -f "PostgreSQL" PG:"port=5432 dbname=geographic-information-systems user=student password=${POSTGRES_PASSWORD}" \
     '/app_data/polygon_data/kreis_polygons.geojson' -nln kreis_polygons
-psql --dbname=geographic-information-systems --username=student -c "ALTER TABLE kreis_polygons RENAME COLUMN \"RS\" TO id;" || true
-psql --dbname=geographic-information-systems --username=student -c "ALTER TABLE kreis_polygons RENAME COLUMN \"ARS\" TO id;" || true
-psql --dbname=geographic-information-systems --username=student -c "ALTER TABLE kreis_polygons RENAME COLUMN \"GEN\" TO name;" || true
-
-# 导入 State（ogr2ogr 会自动建表）
 /usr/bin/ogr2ogr -f "PostgreSQL" PG:"port=5432 dbname=geographic-information-systems user=student password=${POSTGRES_PASSWORD}" \
     '/app_data/polygon_data/state_polygons.geojson' -nln state_polygons
-psql --dbname=geographic-information-systems --username=student -c "ALTER TABLE state_polygons RENAME COLUMN \"ARS\" TO id;" || true
-psql --dbname=geographic-information-systems --username=student -c "ALTER TABLE state_polygons RENAME COLUMN \"GEN\" TO name;" || true
 
 echo "---------------------------------------"
 echo "2. Importing Crime Stats"
@@ -238,3 +233,6 @@ EOF
 echo "---------------------------------------"
 echo "Database seeding complete!"
 echo "---------------------------------------"
+
+# 用 exec 把当前进程替换为 Postgres，容器会一直运行且收到信号正确传给 postgres
+exec /usr/local/bin/docker-entrypoint.sh postgres

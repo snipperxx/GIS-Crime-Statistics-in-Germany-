@@ -23,6 +23,10 @@ export type PanelButtonProps = {
     ariaLabel?: string;
 
     /**
+     * Show shadow on hover/active (defaults to true).
+     */
+    hoverShadow?: boolean;
+    /**
      * Render the button via a portal (defaults to true) to avoid being affected by parent stacking/filters.
      * Implementation keeps layout using an invisible anchor button and portals a fixed-position clone.
      */
@@ -46,6 +50,7 @@ const PanelButton = ({
     disabled,
     title,
     ariaLabel,
+    hoverShadow = true,
     usePortal = true,
     onAnchorRectChange
 }: PanelButtonProps) => {
@@ -76,7 +81,10 @@ const PanelButton = ({
         const el = anchorRef.current;
         if (!el) return;
 
+        let cancelled = false;
+
         const update = () => {
+            if (cancelled) return;
             const r = el.getBoundingClientRect();
             const rect: AnchorRect = { left: r.left, top: r.top, width: r.width, height: r.height };
 
@@ -92,24 +100,43 @@ const PanelButton = ({
 
         update();
 
+        // ResizeObserver only fires on *size* change, not position-only. Run update on the next
+        // few frames to catch position/size changes from parent layout (e.g. padding/class change).
+        const rafIds: number[] = [];
+        const scheduleNextFrames = (depth: number) => {
+            if (depth <= 0) return;
+            const id = requestAnimationFrame(() => {
+                update();
+                scheduleNextFrames(depth - 1);
+            });
+            rafIds.push(id);
+        };
+        scheduleNextFrames(3);
+
         let ro: ResizeObserver | null = null;
         if (typeof ResizeObserver !== "undefined") {
             ro = new ResizeObserver(update);
             ro.observe(el);
+            // When parent's size changes, anchor position often changes too (e.g. padding change).
+            const parent = el.offsetParent;
+            if (parent && parent instanceof Element) {
+                ro.observe(parent);
+            }
         }
 
-        // Capture scroll from any scroll container.
         window.addEventListener("scroll", update, true);
         window.addEventListener("resize", update);
 
         return () => {
+            cancelled = true;
+            rafIds.forEach(cancelAnimationFrame);
             ro?.disconnect();
             window.removeEventListener("scroll", update, true);
             window.removeEventListener("resize", update);
         };
-    }, [usePortal, canUseDom, onAnchorRectChange]);
+    }, [usePortal, canUseDom, onAnchorRectChange, text]);
 
-    // Base styles: no background by default; hover shadow to stand out.
+    // Base styles: no background by default; optional hover shadow to stand out.
     const baseClassName = clsx(
         // layout
         "inline-flex items-center justify-center gap-1 cursor-pointer",
@@ -120,7 +147,7 @@ const PanelButton = ({
         // no background by default (inherit the parent's feel)
         "bg-transparent",
         // interactions
-        "transition-shadow hover:shadow-apparent active:shadow-apparent",
+        hoverShadow && "transition-shadow hover:shadow-apparent active:shadow-apparent",
         "disabled:opacity-50 disabled:cursor-not-allowed",
         className
     );

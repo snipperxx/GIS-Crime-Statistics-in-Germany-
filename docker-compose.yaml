@@ -1,6 +1,7 @@
 name: geographic-information-systems
 services:
   database:
+    container_name: gis-database
     build:
       context: ./database
       dockerfile: Dockerfile

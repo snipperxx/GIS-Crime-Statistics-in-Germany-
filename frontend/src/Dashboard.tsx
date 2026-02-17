@@ -469,7 +469,10 @@ export default function Dashboard({ onBack }: DashboardProps) {
                             margin: { t: 40, r: 20, b: 40, l: 40 },
                             xaxis: { automargin: true },
                             yaxis: { automargin: true },
-                            font: { family: 'Inter, sans-serif' }
+                            font: { family: 'Inter, sans-serif' },
+                            paper_bgcolor: 'rgba(0,0,0,0)',   // 整张图（含边距）的背景
+                            plot_bgcolor: 'rgba(0,0,0,0)',
+
                         }}
                         useResizeHandler={true}
                         style={{ width: "100%", height: "100%" }}

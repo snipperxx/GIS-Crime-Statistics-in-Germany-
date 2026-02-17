@@ -43,6 +43,8 @@ import TimelinePanel from "./TimelinePanel";
 import SideBySideControlPanel from "./SideBySideControlPanel";
 import { defaultMetricsValues } from "../utils/constants";
 import { selectShowBoundary } from "../config/configSlice";
+import Dashboard from "@/features/map/Dashboard";
+import { selectCurrentFeatureId, setCurrentFeatureId } from "../utils/session";
 
 export default function GeoMap() {
   // Geo data storage
@@ -60,6 +62,8 @@ export default function GeoMap() {
   const toolTipTemplate = useAppSelector(selectToolTipTemplate);
   const paletteRange = useAppSelector(selectPaletteRange);
   const showBoundary = useAppSelector(selectShowBoundary);
+  // Current select feature id
+  const currentFeatureId = useAppSelector(selectCurrentFeatureId);
   // We need to read it frequently, so I use the useRef here instead of use AppSelector directly.
   const toolTipTemplateRef = useRef(toolTipTemplate);
   // And use Effect to control update
@@ -154,6 +158,7 @@ export default function GeoMap() {
   // Update stats data
   useEffect(() => {
     if (statsQ.data) {
+      // console.log("Stats Data", statsQ.data)
       setStatsData(statsQ.data);
     }
   }, [statsQ.data]);
@@ -228,11 +233,34 @@ export default function GeoMap() {
       getLineColor: [255, 255, 255, 255],
       lineWidthMinPixels: 1,
       getFillColor: (feature: Feature<Geometry, PropertiesType>) => {
+        const rawId = feature.properties?.id;
+        const fid = rawId == null ? null : (filterValues?.level === "state"
+          ? String(rawId).padStart(2, "0")
+          : String(rawId).padStart(5, "0"));
+        if (currentFeatureId != null && fid != null && String(currentFeatureId) === String(fid)) {
+          return [255, 213, 79, 255]; // 选中高亮：琥珀色
+        }
         const s = toRgbaArray(styleFunction(feature), 255);
         return s;
       },
       updateTriggers: {
-        getFillColor: [statsData, colorScales],
+        getFillColor: [statsData, colorScales, currentFeatureId, filterValues?.level],
+      },
+      onClick: (info: any) => {
+        if (info.object) {
+          const rawId = info.object.properties?.id;
+          const id = rawId == null ? null : (filterValues?.level === "state"
+            ? String(rawId).padStart(2, "0")
+            : String(rawId).padStart(5, "0"));
+          const same = currentFeatureId != null && id != null && String(currentFeatureId) === String(id);
+          if (same) {
+            dispatch(setCurrentFeatureId(null));
+          } else {
+            dispatch(setCurrentFeatureId(id));
+          }
+        } else {
+          dispatch(setCurrentFeatureId(null));
+        }
       },
     });
     // if (!showBoundary) return [fillLayer];
@@ -257,16 +285,19 @@ export default function GeoMap() {
       fillLayer,
       outlineLayer,
     ];
-  }, [statsData, colorScales, outlines, sideBySideEnabled, showBoundary]);
+  }, [geoData, statsData, colorScales, outlines, sideBySideEnabled, showBoundary, currentFeatureId, filterValues?.level, styleFunction]);
 
 
   // Handle view state changes for single map
+  // 处理视图变化
   const handleViewStateChange = useCallback((params: any) => {
     const newViewState = params.viewState as MapViewState;
     dispatch(setViewState({
       longitude: newViewState.longitude,
       latitude: newViewState.latitude,
       zoom: newViewState.zoom,
+      pitch: newViewState.pitch || 0,
+      bearing: newViewState.bearing || 0,
     }));
   }, [dispatch]);
 
@@ -439,6 +470,12 @@ export default function GeoMap() {
         layers={[basemap, ...layers]}
         getTooltip={getTooltip}
         useDevicePixels={false}
+      />
+      <Dashboard
+        stateGeoData={stateGeoData}
+        kreisGeoData={kreisGeoData}
+        crimeData={statsData}
+        metric={filterValues.metric?.toString() ?? ""}
       />
     </div>
   );
